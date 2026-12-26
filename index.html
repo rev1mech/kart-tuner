@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Croc kart tuner</title>
+<meta name="description" content="Trackside setup, handling fixes, video and lap log for Croc karts. Works offline.">
+<meta name="theme-color" content="#0e4a30"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/192.png"><link rel="apple-touch-icon" href="icons/180.png">
+<meta name="apple-mobile-web-app-title" content="Kart tuner"><meta name="mobile-web-app-capable" content="yes"><link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1a14);--ink:light-dark(#11211a,#eaf3ee);--soft:light-dark(#4b5f55,#a9bfb3);--line:light-dark(#cfdad3,#2b4338);--field:light-dark(#edf3ef,#16291f);--band:light-dark(#0e4a30,#0a3422);--hot:light-dark(#c9301c,#ff7a63);--go:light-dark(#0e4a30,#bfe8d0);--goink:light-dark(#fff,#0a2116)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.v{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:34px}h2{font-size:26px;margin-bottom:6px}h3{font-size:20px}p{margin:0 0 12px;max-width:68ch}
+.in{max-width:1080px;margin:auto;padding-inline:16px}
+header{background:var(--band);color:#fff;padding-block:18px 0}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between}
+.pick{display:flex;flex-wrap:wrap;gap:10px}
+label{font-size:14px;font-weight:500;display:grid;gap:4px}
+select,input,textarea{font:16px Barlow,system-ui,sans-serif;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+#kart{display:block;width:100%;max-width:760px;margin:auto}
+#kart text{font:600 15px Barlow,sans-serif;fill:#fff}#kart .hi{fill:#ffb3a5}
+.tabbar{background:var(--band);position:sticky;top:0;z-index:2}
+.tabs{display:flex;gap:2px}
+button{font:600 16px Barlow,system-ui,sans-serif;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 14px;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid #ff9d8a;outline-offset:2px}
+.tabs button{flex:1;background:none;border:0;border-radius:6px 6px 0 0;color:#fff;padding:8px 4px}
+.tabs [aria-selected=true]{background:var(--bg);color:var(--ink)}
+.go{background:var(--go);color:var(--goink);border-color:var(--go)}
+main{padding-block:24px 90px}[hidden]{display:none!important}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:4px 16px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
+.row small,.sm{font-size:14px;color:var(--soft);display:block}
+.step{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}
+.step button{padding:0;font-size:22px}.v{font-size:20px;font-weight:700}.v.ch{color:var(--hot)}
+.sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));column-gap:36px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 16px}
+.chips [aria-pressed=true]{background:var(--go);color:var(--goink);border-color:var(--go)}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:0}
+ol{list-style:none;padding:0;margin:0}
+.fix{padding:16px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center}
+.fix:first-child{background:var(--field);border:0;padding:18px;border-radius:8px;margin-bottom:8px}
+.fix p{margin:4px 0}.to{font-weight:600;color:var(--hot)}
+.ses{padding:16px 0;border-top:1px solid var(--line)}.ses .bar{margin:8px 0 0}
+.lap{font-size:26px}.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;background:var(--field);padding:16px;border-radius:8px;margin:12px 0 24px}
+.form .w{grid-column:1/-1}
+.specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:24px;margin:16px 0 32px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:8px 0}dt{color:var(--soft)}dd{margin:0;font-weight:600}
+.ax{display:grid;gap:6px;margin:12px 0 32px}.ax div{display:grid;grid-template-columns:170px 1fr;gap:12px;align-items:center}.ax i{height:18px;background:var(--go);display:block;border-radius:3px}
+a{color:inherit}
+#toast{position:fixed;inset:auto 16px 16px;margin:auto;max-width:520px;background:#11211a;color:#fff;border:1px solid #4c6b5c;border-radius:8px;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:3}
+#toast[hidden]{display:none}#toast button{background:none;color:#fff;border-color:#7d9c8c}
+@media(max-width:600px){h1{font-size:28px}.row{grid-template-columns:minmax(0,1fr) 164px}.pick{width:100%}.pick label{flex:1}.fix{grid-template-columns:1fr}.tabs button{font-size:15px}#kart text{font-size:19px}.ax div{grid-template-columns:130px 1fr}}
+.karts{display:flex;gap:8px;overflow-x:auto;padding:14px 0 6px}.karts button{flex:none;text-align:left;line-height:1.25;background:none;color:#fff;border-color:#5d9179}.karts small{display:block;font-weight:500;font-size:14px;opacity:.85}.karts [aria-pressed=true]{background:#fff;color:#11211a;border-color:#fff}
+details{background:var(--field);border-radius:8px;padding:4px 16px;margin:14px 0}summary{font-weight:600;min-height:44px;display:flex;align-items:center;cursor:pointer}summary::before{content:"+";width:20px}[open]>summary::before{content:"−"}details .form{padding:0 0 4px;margin:0}
+.ck{display:flex;align-items:center;gap:10px;font-size:16px;min-height:44px}.ck input{width:20px;min-height:20px;accent-color:var(--go)}
+#specs{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:600px){#specs{grid-template-columns:1fr}}
+.pickf{display:grid;place-items:center;border:2px dashed var(--line);border-radius:8px;padding:22px 16px;font-size:18px;font-weight:600;margin-bottom:16px;background:var(--field)}.pickf input{max-width:340px}
+video{display:block;width:100%;max-height:62vh;background:#000;border-radius:8px}#vbox .form{margin-top:4px}#vout{border:0;background:var(--field);padding:18px;border-radius:8px;margin-bottom:24px}
+@media(max-width:600px){.tabs button{padding:8px 2px}}
+.lapb{display:flex;align-items:end;gap:3px;height:84px;margin:10px 0 4px}.lapb i{flex:1;max-width:34px;background:var(--line);border-radius:3px 3px 0 0}.lapb .ok{background:var(--go)}.lapb .top{background:var(--hot)}
+.tr{display:block;width:100%;height:150px;margin:10px 0 4px;background:var(--field);border-radius:6px}.tr path{fill:none;stroke-width:2;vector-effect:non-scaling-stroke}
+#tel:not(:empty){margin:0 0 20px}
+#vstage{position:relative}#v3{display:block;width:100%;aspect-ratio:16/10;max-height:62vh;background:#000;border-radius:8px;touch-action:none;cursor:grab}
+#vstage.is3 video{position:absolute;width:2px;height:2px;opacity:.01;pointer-events:none}.vplay{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;margin-top:10px}.vplay input{padding:0;accent-color:var(--go)}
+dialog{border:0;border-radius:10px;padding:20px;width:min(600px,calc(100vw - 24px));max-height:90vh;overflow:auto;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#000a}dialog img{width:100%;border-radius:6px}.btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;font-weight:600;text-decoration:none}
+#wait{background:var(--field);border-radius:8px;padding:12px 16px;margin-bottom:16px}
+</style></head><body>
+<header><div class="in"><h1>Croc kart tuner</h1><div class="karts" id="karts" aria-label="Karts"></div>
+<svg id="kart" viewBox="0 0 700 390" role="img" aria-label="Kart from above showing the current setup"></svg></div></header>
+<div class="tabbar"><div class="in tabs" role="tablist">
+<button role="tab" id="t-setup" data-tab="setup">Setup</button><button role="tab" id="t-fix" data-tab="fix">Fix it</button><button role="tab" id="t-video" data-tab="video">Video</button><button role="tab" id="t-log" data-tab="log">Log</button><button role="tab" id="t-croc" data-tab="croc">Croc</button></div></div>
+<main class="in"><div id="wait" hidden></div><details id="inst" hidden><summary>Install this app for use without signal</summary><p id="instt"></p><div class="bar"><button class="go" id="instb" hidden>Install</button></div></details>
+<section id="setup" role="tabpanel" aria-labelledby="t-setup"><h2 id="kn"></h2><p id="diff"></p>
+<details id="kd"><summary>Kart details</summary><div class="form"><label>Kart name or number<input id="name" maxlength="40"></label><label>Chassis<select id="model"></select></label><label>Frame type<input id="type" list="types" maxlength="30"><datalist id="types"></datalist></label><label>Engine package<input id="engine" list="engs" maxlength="40"><datalist id="engs"></datalist></label><label>Frame stiffness<select id="frame"><option>Standard</option><option>Soft</option></select></label><label>Rear width limit, mm<input id="maxr" inputmode="numeric" maxlength="4"></label></div><p class="sm">Set the rear width limit from your class rulebook. Suggested changes never go past it.</p><div class="bar"><button id="dup">Copy for another engine or driver</button><button id="delk">Delete kart</button></div></details>
+<div class="bar"><button id="undo">Undo</button><button data-pre="dry" id="pdry">Load dry start</button><button data-pre="rain">Load rain start</button><button id="setb">Save as baseline</button></div>
+<div class="sets" id="sets"></div><p class="sm" id="save" style="margin-top:16px"></p></section>
+<section id="fix" role="tabpanel" aria-labelledby="t-fix"><h2>What is the kart doing?</h2>
+<fieldset><legend>Problem</legend><div class="chips" id="c-sym"></div></fieldset>
+<fieldset id="phf"><legend>Where in the corner</legend><div class="chips" id="c-ph"></div></fieldset>
+<fieldset><legend>Track grip</legend><div class="chips" id="c-grip"></div></fieldset>
+<h2 id="fh">Try this first</h2><p>Make one change, run four or five laps, then log it. These start from the setup you have on now.</p><ol id="fixes"></ol></section>
+<section id="video" role="tabpanel" aria-labelledby="t-video"><h2>What does the video show?</h2><p>Open a clip and find one corner where the kart misbehaves. Normal and 360 MP4 videos both work. The video stays on your device.</p>
+<label class="pickf" id="vl">Choose a video<input type="file" id="vf" accept="video/*,.insv,.360"></label>
+<div id="vbox" hidden><div id="vstage"><video id="vid" controls muted playsinline preload="auto"></video><canvas id="v3" tabindex="0" role="img" aria-label="360 view. Drag or use the arrow keys to look around" hidden></canvas></div>
+<label class="ck"><input type="checkbox" id="v360">This is a 360 video</label>
+<div id="v3ui" hidden><div class="vplay"><button id="vpp">Play</button><input type="range" id="vseek" min="0" max="1000" value="0" aria-label="Position in the video"><span id="vtime" class="sm"></span></div>
+<p class="sm" style="margin:6px 0">Drag the picture to look around. Face the front of the kart, then tap Set as front so the other views line up.</p>
+<div class="bar"><button data-look="set">Set as front</button><button data-look="hands">Hands and front tires</button><button data-look="ahead">Track ahead</button><button data-look="rear">Rear</button><button data-look="in">Zoom in</button><button data-look="out">Zoom out</button></div></div>
+<div class="bar"><button data-vs="-1">Back a frame</button><button data-vs="1">Forward a frame</button><button data-vr="0.25">Quarter speed</button><button data-vr="1">Full speed</button></div>
+<div class="bar"><button data-vm="a">Mark corner start</button><button data-vm="b">Mark corner end</button><span id="vm" class="sm" style="align-self:center"></span></div>
+<div class="form"><label>Camera<select id="v-cam"><option value="onboard, facing forward">On the kart, facing forward</option><option value="onboard, facing the driver">On the kart, facing the driver</option><option value="trackside">Trackside</option><option value="from a following kart">From a kart behind</option></select></label><label>Corner<select id="v-turn"><option value="not stated">Not sure</option><option>Left</option><option>Right</option></select></label><div class="w"><button class="go" id="vprep">Prepare for Claude</button><button class="go" id="vask" hidden>Ask Claude to read this corner</button> <button id="vstop" hidden>Stop</button><p class="sm" id="vnote" style="margin:8px 0 0"></p></div></div>
+<div id="vout" class="fix" role="status" hidden></div></div>
+<h2>Read it yourself</h2><p>Watch the hands and the nose at quarter speed, then pick the closest match.</p><ol id="vguide"></ol></section>
+<section id="log" role="tabpanel" aria-labelledby="t-log"><h2>Log a session</h2><p>Saves the lap time with the full setup, so you can see what each change was worth.</p>
+<label class="pickf">Import from Alfano or MyChron<input type="file" id="lf"></label><p class="sm" id="lnote" role="status">Alfano: the ZIP or CSV shared from the ADA app. MyChron: an .xrk or .xrz file, or a CSV exported from Race Studio.</p><div id="tel"></div>
+<form class="form" id="form"><label>Track<input id="f-track" maxlength="60" required></label><label>Best lap<input id="f-lap" placeholder="48.512 or 1:02.300" inputmode="text"></label><label>Track grip<select id="f-grip"><option value="low">Low</option><option value="mid" selected>Medium</option><option value="high">High</option><option value="rain">Rain</option></select></label><label>Hot pressure, psi<input id="f-hot" inputmode="decimal" maxlength="12"></label><label class="w">Notes<textarea id="f-note" rows="2" maxlength="600"></textarea></label><div class="w"><button class="go">Save session</button> <span id="ferr" role="alert"></span></div></form>
+<details id="bk"><summary>Back up or move your data</summary><p>Your karts and sessions are stored only on this device. Save a backup after each race day. Open it on another device, or in the Claude version of this app, to copy everything across.</p><div class="bar"><button id="bsave">Save backup file</button></div><label style="margin-bottom:12px">Restore from a backup file<input type="file" id="bload"></label><p class="sm" id="bnote" role="status"></p></details>
+<h2>Sessions</h2><label class="ck"><input type="checkbox" id="allk">Show every kart</label><label style="max-width:200px;margin-bottom:12px">Units<select id="units"><option value="us">mph and °F</option><option value="si">km/h and °C</option></select></label><div id="list"></div></section>
+<section id="croc" role="tabpanel" aria-labelledby="t-croc"><h2>Frames covered</h2><div class="specs" id="specs"></div>
+<h2>Axle ladders, softest to stiffest</h2><p>Bars show order, not measured stiffness.</p><div class="specs"><div><h3>MC-01, 50 × 1040 mm</h3><div class="ax" id="ax"></div><p class="sm">The 1020 mm versions use ZS in place of ZL.</p></div><div><h3>MC-04 cadet, 30 × 960 mm</h3><div class="ax" id="axm"></div><p class="sm">5 mm wall.</p></div></div><p>Croc sells separate 1000 mm axles for the 4-cycle and KA karts. K8 is extra hard; we could not find codes for the softer ones.</p>
+<h2>What comes from Croc and what doesn't</h2>
+<p>Croc has no public tuning manual that we could find. Frame specs come from Croc's US site and a US dealer. Track widths and front bar behaviour come from a TKART review of the MC-01 with its designer, Armando Filini. It dates from about 2016, so check it against the current kart. Those numbers are for the MC-01 only and the app does not apply them to the cadet or MC-06.</p><p>We found nothing published about how the Type 2, Type 10R and Type 11 frames differ, so the app gives them all the same handling advice. Set a kart up the way you know works, then press Save as baseline. Other karts with the same chassis and frame type can load it.</p><p>The EKS sheets are worth comparing. EKS publishes setups for its own Condor and Eagle karts, which are not the Croc frames, so the app does not use their numbers. Its Australian importer's TAG sheet from July 2025 lists 1397 mm rear width, 95 mm rear hubs, a 1000 mm axle, 1 mm toe-out per side and pressures of about 8.5 to 9.4 psi. We could only read these sheets through search extracts, so check the originals: <a href="https://www.alphamotorsport.com.au/eks-setup-guides">EKS setup guides by class</a>, <a href="https://ekskart-business.com/en/axle-guide-condor/">Condor axle guide</a>, <a href="https://ekskart-business.com/en/axle-guide-eagle-cadet/">Eagle cadet axle guide</a>.</p><p>The two disagree on front spacers. The MC-01 designer said never over 25 mm per side. EKS's Condor sheets appear to list 35 to 40 mm.</p><p>The cadet rear width limit starts at 1060 mm as a placeholder, because cadet limits differ between series. Set yours in Kart details.</p>
+<p>Everything marked "General kart" is common sprint-kart practice. Starting values for axle, hubs, caster, camber, toe, struts and pressure are sensible middles, not Croc factory numbers. Replace them with your dealer's baseline if you have one. Class rules and your tire maker's pressure range always win.</p>
+<p>One disagreement to know about: some guides say a narrower front adds bite. This app follows the sprint-kart view, also argued in an MC-01 thread, that a wider front lifts the inside rear more and turns better. If your kart answers the other way, trust the kart.</p>
+<p>Sources: <a href="https://www.kartspeedmotorsports.com/products/2022-croc-promotions-mini-cadet-chassis-mc-04">MC-04 cadet at Kartspeed</a>, <a href="https://www.crocpromotion.us/product/m1-axle-30x5-960-extra-soft/">Croc M1 cadet axle</a>, <a href="https://www.crocpromotion.us/product-category/chassis/">Croc Promotion US chassis</a>, <a href="https://www.crocpromotion.us/product/zl4-axle-o50x2-1040-medium/">Croc ZL4 axle</a>, <a href="https://www.kartandparts.com/en/croc-promotion-rear-axle-kz-o-50-mm-choose-in-menu.html">Croc axle range at Kartandparts</a>, <a href="https://www.kartspeedmotorsports.com/products/2022-croc-promotions-4-cycle-100cc-chassis">4-cycle chassis at Kartspeed</a>, <a href="https://tkart.it/en/magazine/under-review/mad-croc-born-winner">TKART MC-01 review</a>, <a href="https://forums.kartpulse.com/t/setup-help/15338">MC-01 understeer thread on KartPulse</a>.</p>
+<p class="sm">Independent tool, not made or endorsed by Croc Promotion.</p></section>
+</main><dialog id="cd" aria-labelledby="cdh"><h2 id="cdh"></h2><p id="cds" role="status"></p><img id="cdi" alt="Frames that go with the question" hidden><details><summary>Read the question</summary><p id="cdt" style="white-space:pre-wrap"></p></details>
+<div class="bar"><button class="go" id="cshare">Send to Claude</button><button id="ccopy">Copy question</button><a class="btn" id="csave" download="kart-corner.jpg" hidden>Save picture</a><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Open Claude</a></div>
+<p class="sm">Send to Claude opens your share menu: pick the Claude app. If Claude is not listed, copy the question, save the picture, open Claude, then paste and attach.</p>
+<label>Paste Claude's answer here to keep it<textarea id="cans" rows="3" maxlength="4000"></textarea></label><div class="bar"><button id="ckeep">Keep answer</button><button id="cdel">Delete question</button><button id="cclose">Close</button></div></dialog>
+<div id="toast" role="status" hidden><span id="tmsg"></span><button id="tundo">Undo</button></div>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),copy=o=>JSON.parse(JSON.stringify(o));
+const MODELS={mc04:{n:'MC-04 cadet',z:'Cadet',max:1060,tube:'28 mm',wb:'950 mm',br:'LZF08 hydraulic',ax:'30 mm',e:['Mini Swift','Briggs 206','Mini ROK','Rotax Mini Max']},ok:{n:'MC-01 OK / X30 / Rotax',z:'Full size',max:1400,tube:'30 mm',wb:'1045 mm',br:'LZF04 hydraulic',ax:'50 mm',e:['X30','KA100','Rotax','OK','Briggs 206']},mc06:{n:'MC-06 4-cycle / KA',z:'Full size',max:1400,tube:'28 and 30 mm mix',wb:'1040 mm, adjustable',br:'Not found',ax:'50 mm',e:['Briggs 206','KA100']},kz:{n:'MC-01 KZ shifter',z:'Shifter',max:1400,tube:'30 mm',wb:'1050 mm',br:'LZF06 hydraulic',ax:'50 mm',e:['KZ','ROK Shifter','Stock Honda']}};
+const ZL=['ZL3 soft','ZL4 medium','ZL5 medium-hard','ZL6 hard','ZL8 extra hard'],K=['Soft','Medium','Medium-hard','Hard','K8 extra hard'],M=['M1 extra soft','M2 soft','M3 medium','M4 hard','M5 extra hard'];
+const pm=v=>(v>0?'+':v<0?'−':'')+Math.abs(v),mc01=()=>S.model==='ok'||S.model==='kz';
+const DEF=[
+{k:'front',n:'Front spacers',min:0,max:40,st:5,f:v=>v+' mm/side',h:()=>mc01()?'MC-01 designer ran 10, never over 25 (about 2016)':'Match both sides. General kart'},
+{k:'rear',n:'Rear width',get min(){return S.max-120},get max(){return S.max},st:10,f:v=>v+' mm',h:()=>mc01()?'MC-01 designer ran 1400, the usual maximum':'Up to your class limit of '+S.max+' mm'},
+{k:'axle',n:'Axle',o:(m=S.model)=>m==='mc06'?K:m==='mc04'?M:ZL,h:'Stiffer usually frees the rear'},
+{k:'bar',n:'Front bar',o:()=>['Out','Flat','Upright'],h:()=>mc01()?'Flat is softer and freer, upright is stiffer':'If your frame has one. Upright is stiffer'},
+{k:'caster',n:'Caster',min:-3,max:3,st:1,f:v=>v?(v>0?'+':'−')+Math.abs(v)+' step'+(Math.abs(v)>1?'s':''):'Neutral',h:'Steps from neutral on your adjusters'},
+{k:'camber',n:'Front camber',min:-3,max:3,st:.5,f:v=>(v>0?'+':v<0?'−':'')+Math.abs(v)+'°',h:'Set with driver seated; read by tire wear'},
+{k:'toe',n:'Toe-out, total',min:0,max:6,st:1,f:v=>v+' mm',h:'More sharpens turn-in and adds drag'},
+{k:'rideR',n:'Rear ride height',o:()=>['Low','Middle','High'],h:'Axle carrier position. High adds weight transfer'},
+{k:'hubs',n:'Rear hubs',o:()=>['Short','Medium','Long'],h:'Longer adds rear grip. Reset rear width after'},
+{k:'struts',n:'Extra seat struts',min:0,max:2,st:1,f:v=>v?v+' per side':'None',h:'Adds rear grip'},
+{k:'seat',n:'Seat height',min:-15,max:15,st:5,f:v=>(v>0?'+':v<0?'−':'')+Math.abs(v)+' mm',h:'From where it is mounted now'},
+{k:'psi',n:'Cold pressure',min:5,max:30,st:.5,f:v=>v+' psi',h:"Start in your tire maker's range"},
+{k:'bias',n:'Front brake bias',min:-3,max:3,st:1,f:v=>v?pm(v)+' step'+(Math.abs(v)>1?'s':''):'Neutral',h:'Shifter only. Plus means more front brake'}];
+const D=Object.fromEntries(DEF.map(d=>[d.k,d]));
+const DRY={front:10,rear:1400,axle:1,bar:1,caster:0,camber:0,toe:1,rideR:1,hubs:1,struts:0,seat:0,psi:12,bias:0};
+const dry=(m,max)=>({...DRY,rear:max,axle:m==='mc04'?2:1,bar:m==='mc04'?0:1,front:10});
+const RAIN={front:25,rear:1360,axle:0,bar:2,caster:3,camber:0,toe:4,rideR:2,hubs:2,struts:0,seat:0};
+const lo=d=>d.o?0:d.min,hi=d=>d.o?d.o().length-1:d.max,fmt=(k,v,m)=>D[k].o?D[k].o(m)[v]??'?':D[k].f(v),uses=(k,m=S.model)=>k!=='bias'||m==='kz';
+const TYPES={mc04:[],ok:['Type 2'],mc06:[],kz:['Type 11','Type 10R']};
+const kart0=(id,name,model,engine,type='')=>({id,name,model,engine,type,frame:'Standard',max:MODELS[model].max,set:dry(model,MODELS[model].max),at:0});
+const starters=()=>[kart0('k-cadet','Cadet','mc04','Mini Swift'),kart0('k-full','Full size','ok','X30','Type 2'),kart0('k-shifter','Shifter 11','kz','KZ','Type 11'),kart0('k-shifter10','Shifter 10R','kz','KZ','Type 10R')];
+const fixk=k=>{const m=MODELS[k?.model]?k.model:'ok',max=+k.max||MODELS[m].max;return{...k,model:m,max,set:{...dry(m,max),...k.set}}};
+let G=starters(),S=G[0],L=[],goneK=[],goneL=[],hist=[],last='',tab='setup',sym='push',ph='entry',grip='mid';
+// storage: this browser first, then the shared store for everyone the page is shared with
+// your own baseline: this kart's, else another kart's with the same chassis and frame type
+const owner=()=>S.base?S:S.type?G.find(k=>k.base&&k.model===S.model&&(k.type||'').toLowerCase()===S.type.toLowerCase()):null;
+const fit=x=>({...dry(S.model,S.max),...x,rear:Math.min(S.max,Math.max(S.max-120,x.rear))});
+const LS='croc-tuner-v2';let full=false;let db=null,cloud='wait';
+const local=()=>{try{localStorage.setItem(LS,JSON.stringify({G,L,goneK,goneL,cur:S.id}));full=false}catch(e){full=true}};
+try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j?.G?.length){G=j.G.map(fixk);L=j.L||[];goneK=j.goneK||[];goneL=j.goneL||[];S=G.find(k=>k.id===j.cur)||G[0]}}catch(e){}
+let tm,busy=false,again=false;
+function stamp(o){o.at=Math.max(Date.now(),(o.at||0)+1);o.p=1}
+function save(){G.forEach(k=>{if(!k.at)stamp(k)});stamp(S);local();clearTimeout(tm);tm=setTimeout(sync,700)}
+async function sync(){if(!db)return note();if(busy){again=true;return}busy=true;
+ try{for(const [c,rows] of[['karts',G],['sessions',L]])for(const o of rows.filter(o=>o.p)){const {p,...x}=o,v=JSON.stringify(x);await db.doc(c+'/'+o.id).set(JSON.parse(v));const {p:_,...y}=o;if(JSON.stringify(y)===v)delete o.p;else again=true}
+ for(const id of[...goneK]){await db.doc('karts/'+id).delete();goneK=goneK.filter(g=>g!==id)}
+ for(const id of[...goneL]){await db.doc('sessions/'+id).delete();goneL=goneL.filter(g=>g!==id)}cloud='ok'}catch(e){cloud='err';again=false}
+ busy=false;local();note();if(again){again=false;sync()}}
+function note(){$('save').textContent=cloud==='ok'?'Saved. Everyone this page is shared with sees the same garage.':cloud==='err'?'Saved on this device only. The shared save failed: you may be offline or lack edit access. It retries on your next change.':full?'Not saved: this device is out of storage for the app. Save a backup file now, then delete old sessions.':'Saved on this device.'}
+// what the store has replaces what is here, except edits still waiting to be sent
+function merge(rows,docs,gone){const m=new Map(docs.map(d=>[d.id,{...copy(d.data()),id:d.id}]));for(const o of rows)if(o.p||(m.has(o.id)&&(m.get(o.id).at||0)<o.at))m.set(o.id,o);gone.forEach(g=>m.delete(g));return[...m.values()]}
+async function connect(){try{db=await claude.use('db');if(!db)return;const bad=()=>{cloud='err';note()};
+ db.collection('karts').onSnapshot(q=>{if(q.metadata?.fromCache)return;const g=merge(G,q.docs,goneK).map(k=>k.p?k:fixk(k));if(g.length){const was=JSON.stringify(S.set),id=S.id;G=g.sort((a,b)=>(a.made||0)-(b.made||0)||(a.id<b.id?-1:1));S=G.find(k=>k.id===id)||G[0];if(JSON.stringify(S.set)!==was){hist=[];last=''}}if(cloud==='wait')cloud='ok';local();all()},bad);
+ db.collection('sessions').onSnapshot(q=>{if(q.metadata?.fromCache)return;L=merge(L,q.docs,goneL);local();list();draw()},bad);sync()}catch(e){cloud='err';note()}}
+
+const sorted=id=>L.filter(s=>!id||s.kart===id).sort((a,b)=>b.when-a.when);
+const changes=(a,b,m)=>DEF.filter(d=>uses(d.k,m)&&a[d.k]!==b[d.k]).map(d=>d.n+' '+fmt(d.k,a[d.k],m)+' → '+fmt(d.k,b[d.k],m));
+function put(next,k){hist.push(copy(S.set));if(hist.length>40)hist.shift();S.set=next;last=k||'';save();draw()}
+function undo(){if(!hist.length)return;S.set=hist.pop();last='';save();draw()}
+function toast(m,fn){$('tmsg').textContent=m;$('tundo').hidden=!fn;$('tundo').onclick=()=>{fn();$('toast').hidden=true};$('toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,7000)}
+
+function kart(){const s=S.set,c=195,fy=118+s.front*.75,ry=150-(S.max-s.rear)*.35,cad=S.model==='mc04',kz=S.model==='kz',fx=190,rx=500,
+ w=(x,y,l,t,k)=>`<rect x="${x-l/2}" y="${y-t/2}" width="${l}" height="${t}" rx="9" fill="#101614" stroke="${last===k?'#ff7a63':'#8fa79b'}" stroke-width="${last===k?4:2}"/><rect x="${x-l/2+7}" y="${y-t/2+t*.32}" width="${l-14}" height="${t*.36}" rx="3" fill="#2d3833"/>`,
+ t=(x,y,m,k,a='middle')=>`<text x="${x}" y="${y}" text-anchor="${a}" class="${last===k?'hi':''}">${esc(m)}</text>`,p='fill="none" stroke-linecap="round" stroke-linejoin="round"',toe=s.toe*.8,bw=s.bar===2?4:13;
+ $('kart').innerHTML=`<g transform="${cad?'translate(59 33) scale(.83)':''}"><ellipse cx="350" cy="205" rx="270" ry="128" fill="#07331f" opacity=".55"/>
+ <path d="M${rx} ${c-ry}V${c+ry}" stroke="#d7dfda" stroke-width="${7+s.axle*1.6}"/>
+ <path d="M${rx} ${c-ry+14}v${22+s.hubs*13}M${rx} ${c+ry-14}v-${22+s.hubs*13}" stroke="#e8b04a" stroke-width="22"/>
+ <path d="M${fx} ${c-fy}V${c-82}M${fx} ${c+fy}V${c+82}" stroke="#e8b04a" stroke-width="9"/>
+ <path d="M${fx-52} ${c-42}H${fx}L${fx+28} ${c-82}H${rx-110}L${rx+36} ${c-58}V${c+58}L${rx-110} ${c+82}H${fx+28}L${fx} ${c+42}H${fx-52}ZM${fx} ${c-82}V${c+82}M${fx+120} ${c-82}V${c+82}M${rx-60} ${c-74}V${c+74}" ${p} stroke="#f3f6f4" stroke-width="8"/>
+ ${s.bar?`<path d="M${fx-38} ${c-40}V${c+40}" stroke="${last==='bar'?'#ff7a63':'#e8b04a'}" stroke-width="${bw}"/>`:''}
+ <path d="M${fx-68} ${c-88}Q${fx-112} ${c} ${fx-68} ${c+88}L${fx-52} ${c+72}Q${fx-78} ${c} ${fx-52} ${c-72}Z" fill="#c9301c"/>
+ <path d="M${fx+72} ${c-106}H${rx-88}l14 24H${fx+92}ZM${fx+72} ${c+106}H${rx-88}l14-24H${fx+92}Z" fill="#c9301c"/>
+ <path d="M${fx+140} ${c-34}Q${fx+132} ${c} ${fx+140} ${c+34}L${rx-70} ${c+46}Q${rx-40} ${c} ${rx-70} ${c-46}Z" fill="#1a2420" stroke="#8fa79b" stroke-width="2"/>
+ ${s.struts?`<path d="M${rx-72} ${c-44}L${rx-6} ${c-66}M${rx-72} ${c+44}L${rx-6} ${c+66}" stroke="#e8b04a" stroke-width="${s.struts*4}"/>`:''}
+ ${kz?`<path d="M${fx-24} ${c-92}h48M${fx-24} ${c+92}h48" stroke="#aab8b0" stroke-width="7"/>${t(fx-34,c-88,'Bias '+fmt('bias',s.bias).toLowerCase(),'bias','end')}`:''}
+ <circle cx="${fx+92}" cy="${c}" r="27" ${p} stroke="#101614" stroke-width="8"/><path d="M${fx+20} ${c}H${fx+92}" stroke="#aab8b0" stroke-width="5"/>
+ <rect x="${rx-88}" y="${c+50}" width="62" height="46" rx="5" fill="#aab8b0"/><path d="M${rx-80} ${c+60}h46m-46 9h46m-46 9h46" stroke="#5e6d65" stroke-width="3"/>
+ <g transform="rotate(${-toe} ${fx} ${c-fy})">${w(fx,c-fy-4,74,38,'front')}</g><g transform="rotate(${toe} ${fx} ${c+fy})">${w(fx,c+fy+4,74,38,'front')}</g>
+ ${w(rx,c-ry,82,58,'rear')}${w(rx,c+ry,82,58,'rear')}
+ ${t(fx+46,c-fy-2>30?Math.min(c-fy+2,72):30,fmt('front',s.front),'front','start')}
+ ${t(rx+50,c-ry+6,fmt('rear',s.rear),'rear','start')}${t(rx+50,c+6,fmt('axle',s.axle),'axle','start')}
+ ${t(12,c-2,'Bar','bar','start')}${t(12,c+20,fmt('bar',s.bar).toLowerCase(),'bar','start')}
+ ${t(fx+46,Math.max(c+fy+8,330),'Caster '+fmt('caster',s.caster).toLowerCase(),'caster','start')}${t(rx+50,c+ry+6,fmt('hubs',s.hubs)+' hubs','hubs','start')}</g>`}
+
+$('sets').innerHTML=DEF.map(d=>`<div class="row" id="r-${d.k}"><div><h3>${d.n}</h3><small id="h-${d.k}"></small></div><div class="step"><button data-k="${d.k}" data-d="-1" aria-label="${d.n} down">−</button><span class="v" id="v-${d.k}" aria-live="polite"></span><button data-k="${d.k}" data-d="1" aria-label="${d.n} up">+</button></div></div>`).join('');
+$('model').innerHTML=Object.entries(MODELS).map(([k,m])=>`<option value="${k}">${m.n}</option>`).join('');
+$('specs').innerHTML=Object.values(MODELS).map(m=>`<div><h3>${m.n}</h3><dl><dt>Tubes</dt><dd>${m.tube}</dd><dt>Wheelbase</dt><dd>${m.wb}</dd><dt>Axle</dt><dd>${m.ax}</dd><dt>Brakes</dt><dd>${m.br}</dd></dl></div>`).join('');
+for(const [id,l] of[['ax',ZL],['axm',M]])$(id).innerHTML=l.map((a,i)=>`<div><span>${a}</span><i style="width:${(i+1)*20}%"></i></div>`).join('');
+
+// key, steps, weight, low-grip bonus, high-grip bonus, reason
+const FR='Lifts the inside rear earlier, so the kart rotates.',R={
+'push-entry':[['bias',-1,6,0,0,'Too much front brake on turn-in overloads the front tires.'],['front',1,9,0,0,'A wider front jacks more weight and bites harder at turn-in.'],['caster',1,8,1,0,FR],['bar',1,6,0,0,'A stiffer front end reacts faster. If it is flat now, turning it upright is a quick change.'],['toe',1,5,0,0,'Sharpens the first turn of the wheel.'],['rideR',1,4,2,-2,'Moves weight forward and across.'],['rear',-1,4,0,0,'Helps the inside rear come up.']],
+'push-mid':[['caster',1,9,0,0,'Holds the inside rear up through the middle.'],['front',1,8,0,0,'More front leverage keeps the kart rotating.'],['bar',1,6,0,0,'Gives the outside front more support.'],['rear',-1,6,0,0,FR],['axle',-1,4,4,-6,'On a slick track, more axle flex lets the chassis lift and turn.'],['hubs',-1,3,-1,4,'Takes away rear grip that is pushing the nose wide.']],
+'push-exit':[['hubs',-1,7,-2,2,'Frees the rear so it stops driving the nose wide.'],['caster',1,6,1,0,'Keeps the inside rear up for longer.'],['struts',-1,6,-2,2,'Less seat support frees the rear.'],['axle',1,5,-5,3,'With high grip, a stiffer axle releases the rear.'],['rear',-1,5,0,0,'Helps the inside rear stay light.']],
+'loose-entry':[['bias',1,9,0,0,'If it steps out on the brakes, the rears are doing too much of the stopping.'],['front',-1,8,0,0,'Calms the front so the rear can follow.'],['caster',-1,7,0,0,'Less weight jacking, so the rear stays planted.'],['bar',-1,6,0,0,'Softens the front and takes the edge off turn-in.'],['axle',-1,5,3,-2,'More flex adds rear grip.'],['toe',-1,4,0,0,'Slows the first reaction at the wheel.'],['rideR',1,4,2,-2,'More weight transfer loads the outside rear.']],
+'loose-mid':[['axle',-1,8,2,-2,'More flex adds rear grip through the middle.'],['hubs',1,7,1,0,'Longer hubs add rear bite.'],['front',-1,6,0,1,'Takes some front grip away.'],['rideR',1,5,3,-2,'Loads the outside rear more.'],['struts',1,5,2,-2,'Carries more seat load to the axle.']],
+'loose-exit':[['hubs',1,8,0,0,'Longer hubs give more drive off the corner.'],['axle',-1,8,1,-2,'More flex keeps the rear hooked up on throttle.'],['struts',1,6,2,-1,'Puts seat load onto the axle under power.'],['rear',-1,4,3,-2,'On low grip, narrower loads the outside rear harder.'],['front',-1,3,0,0,'Shifts balance to the rear.']],
+hop:[['struts',-1,8,0,0,'Too much rear grip is loading and releasing. Remove support first.'],['rideR',-1,7,0,0,'Lowers the centre of gravity.'],['hubs',-1,7,0,0,'Cuts rear side bite.'],['rear',1,6,0,0,'A wider rear resists tipping.'],['axle',1,6,0,1,'Less flex, less bite.'],['caster',-1,5,0,0,'Less jacking.'],['seat',-1,4,0,0,'Slow to change, but it works.']],
+bog:[['hubs',-1,8,0,0,'Shorter hubs free the rear so the engine pulls out of the corner.'],['axle',1,7,-3,2,'A stiffer axle lets the kart release.'],['struts',-1,7,0,0,'Removes rear bind.'],['toe',-1,5,0,0,'Less front scrub on the straight.'],['front',-1,4,0,1,'Less front drag.']],
+fade:[['psi',-1,9,0,0,'Slows pressure build so the tires last.'],['hubs',-1,5,0,1,'Less sliding load on the rears.'],['toe',-1,4,0,0,'Less scrub, less front heat.']],
+cold:[['psi',1,9,0,0,'Brings the tires up to temperature sooner.'],['toe',1,4,0,0,'A little scrub puts heat in the fronts.'],['rideR',1,3,1,-1,'Works the tires harder.']],side:[]};
+const SYM={push:'Pushes (understeer)',loose:'Loose (oversteer)',hop:'Hops or tips',bog:'Bogs off corners',fade:'Fades late in the run',cold:'Slow to come in',side:'Bad one way only'},PH={entry:'Entry',mid:'Middle',exit:'Exit'},GR={low:'Low',mid:'Medium',high:'High'};
+const step=(k,n)=>{const d=D[k],v=S.set[k]+n*(d.o?1:d.st);return v>=lo(d)&&v<=hi(d)?+v.toFixed(1):null};
+function advise(){const key=sym==='push'||sym==='loose'?sym+'-'+ph:sym,out=[];
+ for(const [k,n,w,l,h,why] of R[key]){if(!uses(k))continue;if(k==='bar'&&S.set.bar===0)continue;const to=step(k,n);if(to===null)continue;if(k==='front'&&n>0&&to>25&&mc01())continue;
+  let sc=w+(grip==='low'?l:grip==='high'?h:0);if(sc<=0)continue;
+  if((S.model==='mc04'||/206|briggs/i.test(S.engine))&&(sym==='bog'||key==='push-exit')&&(k==='hubs'||k==='struts'))sc+=2;out.push({k,to,sc,why,c:0})}
+ if(sym==='push'&&mc01()&&S.set.front>25)out.push({k:'front',to:25,sc:7,rev:1,why:'The MC-01 designer advised staying at 25 mm per side or less. Newer EKS sheets run wider, so treat this as a test.'});
+ if(sym==='push'&&S.set.axle===4&&grip!=='high'&&!out.some(o=>o.k==='axle'&&o.to<4)){const i=out.findIndex(o=>o.k==='axle');if(i>=0)out.splice(i,1);out.push({k:'axle',to:3,sc:10,c:0,why:'You are on the stiffest axle. With normal or low grip, that can stop the chassis flexing and leave it pushing.'})}
+ return out.sort((a,b)=>b.sc-a.sc).slice(0,5)}
+const chips=(id,o,v,g)=>$(id).innerHTML=Object.entries(o).map(([k,n])=>`<button id="${id}-${k}" data-g="${g}" data-v="${k}" aria-pressed="${k===v}">${n}</button>`).join('');
+function fixes(){chips('c-sym',SYM,sym,'sym');chips('c-ph',PH,ph,'ph');chips('c-grip',GR,grip,'grip');$('phf').hidden=sym!=='push'&&sym!=='loose';
+ const a=advise();$('fh').textContent=sym==='side'?'Check these before tuning':'Try this first';
+ $('fixes').innerHTML=(sym==='side'?[['Cross weight','Scale it with the driver seated. Aim for close to 50%.'],['Front spacers and rear hubs','Measure both sides from the frame. They should match.'],['Toe and camber','Check each side alone, not only the total. A bent spindle or steering shaft shows up here.'],['Frame','Put it on a flat table and look for a twist.'],['Tires','Compare left and right pressure, and measure rollout across the rears.']].map(([t,p])=>`<li class="fix"><div><h3>${t}</h3><p>${p}</p></div></li>`):a.map(o=>`<li class="fix"><div><h3>${D[o.k].n}</h3><p class="to">${esc(fmt(o.k,S.set[o.k]))} → ${esc(fmt(o.k,o.to))}</p><p>${o.why}</p><small class="sm">${o.rev?'MC-01 designer, about 2016':'General kart'}</small></div><button class="${o===a[0]?'go':''}" data-ap="${o.k}" data-to="${o.to}">Make this change</button></li>`)).join('')||'<li>Every useful change here is already at its limit. Load the dry start and work from there.</li>'}
+
+const secs=t=>{const m=/^\s*(?:(\d{1,2}):)?(\d{1,3}(?:\.\d{1,3})?)\s*$/.exec(t);return m?(+(m[1]||0))*60+ +m[2]:null},lap=s=>s==null?'No time':s>=60?Math.floor(s/60)+':'+(s%60).toFixed(3).padStart(6,'0'):s.toFixed(3);
+function list(){const every=$('allk').checked,a=sorted(every?'':S.id);$('list').innerHTML=a.map((s,i)=>{const p=a.slice(i+1).find(x=>x.track.toLowerCase()===s.track.toLowerCase()&&x.grip===s.grip&&x.kart===s.kart),d=p&&p.lap!=null&&s.lap!=null?s.lap-p.lap:null,c=p?changes({...DRY,...p.set},{...DRY,...s.set},s.model):null;
+ return `<div class="ses"><h3 class="lap">${lap(s.lap)}</h3>${every?`<b>${esc(s.kname)}, ${esc(s.engine)}</b><br>`:''}<b>${esc(s.track)}</b>, ${{low:'low grip',mid:'medium grip',high:'high grip',rain:'rain'}[s.grip]||''}<span class="sm">${esc(new Date(s.when).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}))}${s.hot?', '+esc(s.hot)+' psi hot':''}</span>${d!==null?`<div class="to">${d===0?'Same time as':Math.abs(d).toFixed(3)+' s '+(d<0?'faster':'slower')+' than'} the session before it here</div>`:''}${c?`<div>${c.length?esc(c.join('; ')):'Same setup as the session before'}</div>`:''}${telHtml(s.tel,p?.tel)}${s.note?`<div>${esc(s.note)}</div>`:''}${s.ans?`<details><summary>Claude's answer</summary><p style="white-space:pre-wrap">${esc(s.ans)}</p></details>`:''}<div class="bar">${s.kart===S.id&&s.model===S.model?`<button data-load="${esc(s.id)}">Load this setup</button>`:''}<button data-askc="${esc(s.id)}">Ask Claude</button><button data-del="${esc(s.id)}">Delete</button></div></div>`}).join('')||'<p>Nothing logged yet for this kart. Save a first session as a baseline before you change anything.</p>'}
+
+function karts(){$('karts').innerHTML=G.map(k=>`<button id="kb-${esc(k.id)}" data-kart="${esc(k.id)}" aria-pressed="${k===S}">${esc(k.name||'Unnamed')}<small>${esc(k.type||MODELS[k.model].z)}, ${esc(k.engine||'no engine')}</small></button>`).join('')+'<button id="addk">Add kart<small>Any size</small></button>'}
+function pick(k,open){S=k;hist=[];last='';$('toast').hidden=true;$('kd').open=!!open;local();all();$('kb-'+k.id)?.scrollIntoView({block:'nearest',inline:'nearest'})}
+function draw(){kart();$('kn').textContent=(S.name||'Unnamed')+' setup';for(const d of DEF){$('r-'+d.k).hidden=!uses(d.k);$('h-'+d.k).textContent=typeof d.h==='function'?d.h():d.h;const v=S.set[d.k],e=$('v-'+d.k);e.textContent=fmt(d.k,v);e.classList.toggle('ch',last===d.k);const b=e.parentNode.children;b[0].disabled=v<=lo(d);b[2].disabled=v>=hi(d)}
+ $('undo').disabled=!hist.length;$('pdry').textContent=owner()?'Load baseline':'Load dry start';const p=sorted(S.id)[0],c=p&&changes({...DRY,...p.set},S.set);$('diff').textContent=!p?'Match these to your kart, then log a session as your baseline.':c.length?'Changed since your last session: '+c.join('; ')+'.':'Same as your last logged session.';fixes()}
+function fields(){for(const [i,v] of[['name',S.name],['model',S.model],['type',S.type],['engine',S.engine],['frame',S.frame],['maxr',S.max]])if(document.activeElement!==$(i))$(i).value=v??'';$('engs').innerHTML=MODELS[S.model].e.map(e=>`<option value="${e}">`).join('');$('types').innerHTML=TYPES[S.model].map(e=>`<option value="${e}">`).join('');$('delk').disabled=G.length<2}
+function all(){karts();fields();draw();list();note()}
+function show(t){tab=t;document.querySelectorAll('[role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==t)}
+for(const k of['name','type','engine','frame'])$(k).oninput=e=>{S[k]=e.target.value;save();karts();draw()};
+$('model').onchange=e=>{const m=e.target.value;S.model=m;S.type=TYPES[m][0]||'';delete S.base;S.max=MODELS[m].max;S.set={...dry(m,S.max),psi:S.set.psi};if(!MODELS[m].e.includes(S.engine))S.engine=MODELS[m].e[0];hist=[];last='';save();all();toast('Chassis changed. Settings went back to its dry start.')};
+$('maxr').onchange=e=>{const v=+e.target.value;if(!(v>=800&&v<=1500)){e.target.value=S.max;toast('Rear width limit must be between 800 and 1500 mm.');return}S.max=v;S.set.rear=Math.min(v,Math.max(v-120,S.set.rear));hist=[];save();draw()};
+$('allk').onchange=list;
+function add(k){k.id='k'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);k.made=Date.now();G.push(k);pick(k,true);save();show('setup');$('name').focus();$('name').select()}
+$('dup').onclick=()=>{const k=copy(S);k.at=0;k.name=S.name+' copy';add(k);toast('Copied. Change the name and engine package.')};
+$('delk').onclick=()=>{const k=S,i=G.indexOf(k);if(G.length<2)return;save();G=G.filter(x=>x!==k);goneK.push(k.id);pick(G[Math.max(0,i-1)]);sync();toast((k.name||'Kart')+' deleted. Its sessions stay under Show every kart.',()=>{goneK=goneK.filter(g=>g!==k.id);G.splice(i,0,k);stamp(k);pick(k);sync()})};
+$('undo').onclick=undo;
+$('setb').onclick=()=>{const k=S,o=k.base;k.base=copy(k.set);save();draw();toast('Saved as the baseline for '+(k.type||k.name)+'.',()=>{if(o)k.base=o;else delete k.base;if(!k.at||S===k)save();else{stamp(k);local();sync()}draw()})};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(b.id==='addk')add(kart0('','New kart','ok','X30'));
+ else if(d.kart)pick(G.find(k=>k.id===d.kart)||S);
+ else if(d.tab){show(d.tab);const y=document.querySelector('.tabbar').previousElementSibling.offsetHeight;if(scrollY>y)scrollTo(0,y)}
+ else if(d.k){const v=step(d.k,+d.d);if(v!==null)put({...S.set,[d.k]:v},d.k)}
+ else if(d.pre){const o=owner();put(d.pre==='dry'?(o?fit(o.base):{...dry(S.model,S.max),psi:S.set.psi}):{...S.set,...RAIN,rear:S.max-40,bar:S.set.bar&&2},'');toast(d.pre==='dry'?(o?'Baseline loaded'+(o===S?'.':' from '+o.name+'.'):'Dry start loaded. Pressure kept.'):'Rain start loaded. Set pressure for your rain tire.',undo)}
+ else if(d.askc)askSession(d.askc);
+ else if(d.wq)openAsk(d.wq);
+ else if(d.look)look3(d.look);
+ else if(d.vs){vid.pause();vid.currentTime=Math.max(0,vid.currentTime+d.vs/30)}
+ else if(d.vr){vid.playbackRate=+d.vr;vid.play().catch(()=>{})}
+ else if(d.vm){mark[d.vm]=vid.currentTime;marks()}
+ else if(d.use){sym=d.use;if(PH[d.uph])ph=d.uph;show('fix');fixes();scrollTo(0,document.querySelector('.tabbar').previousElementSibling.offsetHeight)}
+ else if(d.g){if(d.g==='sym')sym=d.v;else if(d.g==='ph')ph=d.v;else grip=d.v;fixes();$('c-'+d.g+'-'+d.v).focus()}
+ else if(d.ap){put({...S.set,[d.ap]:+d.to},d.ap);toast(D[d.ap].n+' set to '+fmt(d.ap,+d.to)+'. Run it, then log it.',undo)}
+ else if(d.load){const s=L.find(s=>s.id===d.load);if(s){put(fit(s.set),'');toast('Setup loaded.',undo)}}
+ else if(d.del){const s=L.find(s=>s.id===d.del);if(!s)return;L=L.filter(x=>x!==s);goneL.push(s.id);local();sync();list();draw();toast('Session deleted.',()=>{goneL=goneL.filter(g=>g!==s.id);s.p=1;L.push(s);local();sync();list();draw()})}});
+$('form').onsubmit=e=>{e.preventDefault();const t=$('f-lap').value.trim(),n=t?secs(t):null;if(t&&n===null){$('ferr').textContent='Write the lap as 48.512 or 1:02.300.';$('f-lap').focus();return}
+ $('ferr').textContent='';const at=Date.now();const {notes,driver,when,...keep}=tel||{};L.push({...(tel?{tel:keep}:{}),kart:S.id,kname:S.name,when:when||at,id:'s'+at.toString(36)+Math.random().toString(36).slice(2,6),at,track:$('f-track').value.trim()||'Track',lap:n,grip:$('f-grip').value,hot:$('f-hot').value.trim(),note:$('f-note').value.trim(),model:S.model,type:S.type||'',frame:S.frame,engine:S.engine,set:copy(S.set),p:1});
+ tel=null;$('lf').value='';$('lnote').textContent='';showTel();last='';local();sync();for(const i of['f-lap','f-hot','f-note'])$(i).value='';list();draw();toast('Session saved.')};
+// logger files: read in the browser by logger.js; the summary and best-lap trace are saved with the session
+let LG=null,tel=null,units='us';try{units=localStorage.getItem('croc-units')||'us'}catch(e){}
+import('./logger.js').then(m=>{LG=m;list()}).catch(()=>{});
+const sp=v=>units==='us'?(v/1.609344).toFixed(1)+' mph':v.toFixed(1)+' km/h',dg=c=>units==='us'?Math.round(c*1.8+32)+' °F':Math.round(c)+' °C';
+function trend(x){const c=(x.clean||[]).map(n=>x.laps[n-1]);if(c.length<6)return'';const mid=a=>{const o=[...a].sort((x,y)=>x-y),h=o.length>>1;return o.length%2?o[h]:(o[h-1]+o[h])/2},h=Math.ceil(c.length/2),top=mid(c.slice(0,h)),end=mid(c.slice(h)),at=c.indexOf(x.best)/(c.length-1);
+ if(c.length>=8&&end>top*1.006)return`The second half of the run was typically ${(end-top).toFixed(2)} s a lap slower than the first half. If traffic was not the cause, the kart may be fading. <button data-use="fade">See fixes for fading</button>`;
+ if(at>=.65)return'The best lap came late in the run. If the driver was not still learning, the tires may be slow to come in. <button data-use="cold">See fixes for slow tires</button>';return''}
+function telHtml(x,p){if(!x?.laps?.length)return'';const lo=x.best*.985,hi=x.best*1.08,fact=[x.vmax!=null&&'Top speed '+sp(x.vmax),x.rpm!=null&&'peak '+Math.round(x.rpm).toLocaleString()+' rpm',x.water!=null&&'water or head '+dg(x.water),x.egt!=null&&'exhaust '+dg(x.egt)].filter(Boolean).join(', ');
+ let h=`<div class="lapb" role="img" aria-label="Lap times, shorter is faster">${x.laps.slice(0,80).map((t,i)=>`<i class="${i+1===x.bestLap?'top':x.clean?.includes(i+1)?'ok':''}" style="height:${Math.max(6,Math.min(100,(t-lo)/(hi-lo)*100))}%" title="Lap ${i+1}: ${lap(+t)}"></i>`).join('')}</div><small class="sm">${x.laps.length} laps from ${esc(x.src)}, shorter bar is faster. Best was lap ${+x.bestLap}, in red.</small>${fact?`<div>${fact}</div>`:''}`;
+ const v=x.trace?.v,o=p&&p.trace&&v&&Math.abs(p.trace.len-x.trace.len)<x.trace.len*.03?p.trace.v:null;
+ if(v){const m=Math.max(...v,...(o||[0]))*1.05,line=a=>'M'+a.map((y,i)=>(i/(a.length-1)*100).toFixed(1)+' '+(100-y/m*100).toFixed(1)).join('L');
+  h+=`<svg class="tr" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Speed around the best lap">${o?`<path d="${line(o)}" stroke="var(--soft)" stroke-dasharray="5 4"/>`:''}<path d="${line(v)}" stroke="var(--hot)"/></svg><small class="sm">Speed around the best lap, about ${units==='us'?Math.round(x.trace.len*3.28084)+' ft':+x.trace.len+' m'}.${o?' Dashed line is the session before it here.':''}</small>`;
+  if(o&&LG){const d=LG.corners(v).map((i,n)=>[n+1,v[i]-Math.min(...o.slice(Math.max(0,i-4),i+5))]).filter(c=>Math.abs(c[1])>=.8).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,3);h+=`<div>${d.length?'Slowest point against last time: '+d.map(c=>`corner ${c[0]} ${sp(Math.abs(c[1]))} ${c[1]>0?'faster':'slower'}`).join(', ')+'.':'Corner speeds match the session before.'}</div>`}}
+ const n=trend(x);return h+(n?`<p style="margin:8px 0">${n}</p>`:'')}
+function showTel(){$('tel').innerHTML=tel?telHtml(tel)+tel.notes.map(n=>`<p class="sm">${esc(n)}</p>`).join('')+'<button id="ltx">Remove this file</button>':'';if(tel)$('ltx').onclick=()=>{tel=null;$('lf').value='';$('lnote').textContent='File removed.';showTel()}}
+$('lf').onchange=async e=>{const f=e.target.files[0];if(!f)return;const say=t=>$('lnote').textContent=t;tel=null;showTel();if(f.size>15e7){say('That file is over 150 MB. Import a single session.');return}say('Reading '+f.name+'...');
+ try{LG=LG||await import('./logger.js');const x=await LG.readLogger(f.name,new Uint8Array(await f.arrayBuffer()));if($('lf').files[0]!==f)return;tel=x;$('f-lap').value=lap(x.best);if(x.track)$('f-track').value=x.track.slice(0,60);say('Read '+f.name+(x.when?', recorded '+new Date(x.when).toLocaleDateString([],{dateStyle:'medium'}):'')+'. Check the track name, then save the session. It will be logged with the setup now on '+(S.name||'this kart')+'.');showTel()}
+ catch(err){say(err?.message&&err.constructor===Error?err.message:'That file could not be read. Try exporting the session again.')}};
+$('units').value=units;$('units').onchange=e=>{units=e.target.value;try{localStorage.setItem('croc-units',units)}catch(e){}list();showTel()};
+// video: plays from the device; only the still frames below ever leave it, and only on the Ask button
+const vid=$('vid');let vurl='',mark={a:null,b:null},ask=null,ctl=null;
+$('vguide').innerHTML=[['push','entry','Hands turn further, nose keeps running wide on the way in','Fronts chatter or squeal and the kart misses the apex.'],['push','exit','Kart is fine to the apex, then drifts out under power','The driver has to wait or add steering to stay on track.'],['loose','entry','Rear steps out on the brakes or at turn-in','Hands unwind early or flick the other way.'],['loose','exit','Rear slides when the throttle goes down','Hands turn out of the corner to catch it.'],['hop','mid','Kart bounces or lifts onto two wheels mid-corner','The horizon shakes in onboard video.'],['bog','exit','Kart feels stuck and slow to pick up','Little sliding, but the engine note climbs slowly.']].map(([a,p,h,t])=>`<li class="fix" style="background:none;padding:14px 0;margin:0;border-top:1px solid var(--line);border-radius:0"><div><h3>${h}</h3><p>${t}</p></div><button data-use="${a}" data-uph="${p}">${a==='push'||a==='loose'?SYM[a].split(' ')[0]+', '+PH[p].toLowerCase():SYM[a]}</button></li>`).join('');
+$('vf').onchange=e=>{const f=e.target.files[0];if(!f)return;if(/\.(insv|360|lrv|insp)$/i.test(f.name)){$('vbox').hidden=false;$('vnote').textContent='That is the raw file from the camera. Export it as a 360 MP4 in the camera app, then choose that.';e.target.value='';return}$('vnote').textContent=ask?'Sends up to 10 still frames to Claude, using your own Claude usage.':'';if(vurl)URL.revokeObjectURL(vurl);ctl?.abort();mark={a:null,b:null};$('vout').hidden=true;$('vbox').hidden=false;vid.src=vurl=URL.createObjectURL(f);marks()};
+vid.onerror=()=>{if(vid.src)$('vnote').textContent='This browser cannot play that video. Phones often record HEVC: export it as H.264 MP4 and try again.'};
+// 360 view: an equirectangular (2:1) frame redrawn as a flat picture, so it can be steered and sent like normal video
+const look={yaw:0,pitch:-.35,fov:1.6,front:0},c3=$('v3');let gl=null,prog,small=null,on3=false,facing='forward';
+function gl3(){if(gl)return true;gl=c3.getContext('webgl',{preserveDrawingBuffer:true});if(!gl)return false;const sh=(t,x)=>{const o=gl.createShader(t);gl.shaderSource(o,x);gl.compileShader(o);return o};prog=gl.createProgram();
+ gl.attachShader(prog,sh(gl.VERTEX_SHADER,'attribute vec2 p;varying vec2 q;void main(){q=p;gl_Position=vec4(p,0.,1.);}'));
+ gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,'precision highp float;varying vec2 q;uniform sampler2D t;uniform vec4 v;void main(){vec3 d=normalize(vec3(q.x*v.z*v.w,q.y*v.z,1.));float c=cos(v.y),s=sin(v.y);d=vec3(d.x,d.y*c+d.z*s,d.z*c-d.y*s);float a=atan(d.x,d.z)+v.x;gl_FragColor=texture2D(t,vec2(fract(a/6.2831853+.5),.5-asin(clamp(d.y,-1.,1.))/3.14159265));}'));
+ gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){gl=null;return false}gl.useProgram(prog);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const a=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());for(const [k,v] of[[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,k,v);return true}
+function draw3(){if(!on3||!gl||vid.readyState<2)return;const w=1200,h=750;if(c3.width!==w){c3.width=w;c3.height=h}gl.viewport(0,0,w,h);const m=gl.getParameter(gl.MAX_TEXTURE_SIZE);let src=vid;if(vid.videoWidth>m){small=small||document.createElement('canvas');const k=m/vid.videoWidth;if(small.width!==m){small.width=m;small.height=Math.round(vid.videoHeight*k)}small.getContext('2d').drawImage(vid,0,0,small.width,small.height);src=small}
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);gl.uniform4f(gl.getUniformLocation(prog,'v'),look.yaw,look.pitch,Math.tan(look.fov/2)*h/w,w/h);gl.drawArrays(gl.TRIANGLES,0,3)}
+let raf3=0;const loop3=()=>{raf3=0;draw3();if(on3&&!vid.paused&&!vid.ended)raf3=requestAnimationFrame(loop3)};
+function clock3(){$('vtime').textContent=vid.currentTime.toFixed(1)+' / '+(vid.duration||0).toFixed(1)+' s';if(document.activeElement!==$('vseek')||!vid.paused)$('vseek').value=vid.duration?vid.currentTime/vid.duration*1000:0;$('vpp').textContent=vid.paused?'Play':'Pause'}
+function set3(v){if(v&&!gl3()){v=false;$('vnote').textContent='This browser cannot show 360 video. Export a flat view from the camera app instead.'}on3=v;$('v360').checked=v;$('v3').hidden=!v;$('v3ui').hidden=!v;$('vstage').classList.toggle('is3',v);if(v){$('v-cam').value='onboard, facing forward';clock3();loop3()}}
+$('v360').onchange=e=>set3(e.target.checked);
+vid.addEventListener('loadeddata',()=>{const k=vid.videoWidth/vid.videoHeight;Object.assign(look,{yaw:0,pitch:-.35,fov:1.6,front:0});facing='forward';set3(k>1.95&&k<2.05)});
+for(const e of['play','pause','seeked','timeupdate','ended'])vid.addEventListener(e,()=>{if(!on3)return;clock3();if(!raf3)loop3()});
+$('vpp').onclick=()=>vid.paused?vid.play().catch(()=>{}):vid.pause();$('vseek').oninput=e=>{vid.pause();if(vid.duration)vid.currentTime=vid.duration*e.target.value/1000};
+const turn3=(x,y)=>{look.yaw+=x;look.pitch=Math.max(-1.5,Math.min(1.5,look.pitch+y));const d=Math.abs(Math.atan2(Math.sin(look.yaw-look.front),Math.cos(look.yaw-look.front)));facing=d<1?'forward':d>2.1?'backward':'to the side';draw3()};
+let grab=null;c3.onpointerdown=e=>{grab=[e.clientX,e.clientY];c3.setPointerCapture(e.pointerId)};c3.onpointermove=e=>{if(!grab)return;const k=look.fov/c3.clientWidth;turn3((grab[0]-e.clientX)*k,(e.clientY-grab[1])*k);grab=[e.clientX,e.clientY]};c3.onpointerup=c3.onpointercancel=()=>grab=null;
+c3.onkeydown=e=>{const k={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[e.key];if(k){e.preventDefault();turn3(...k)}};
+function look3(k){if(k==='set'){look.front=look.yaw;toast('Front set.')}else if(k==='in')look.fov=Math.max(.6,look.fov-.2);else if(k==='out')look.fov=Math.min(2.2,look.fov+.2);else{look.yaw=look.front+(k==='rear'?Math.PI:0);look.pitch=k==='hands'?-.6:k==='rear'?-.35:-.1;look.fov=k==='ahead'?1.5:1.8}turn3(0,0)}
+const span=()=>{const n=vid.duration||0,t=vid.currentTime;let a=mark.a??Math.max(0,(mark.b??t+1.5)-3),b=mark.b??Math.min(n,a+3);if(b<=a)b=Math.min(n,a+3);return[a,Math.min(b,a+8)]};
+function marks(){const f=x=>x==null?'not set':x.toFixed(1)+' s';$('vm').textContent='Start '+f(mark.a)+', end '+f(mark.b)+(mark.a==null&&mark.b==null?'. Without marks, the 3 s around the current spot is used.':'')}
+const seek=t=>new Promise((ok,no)=>{const x=setTimeout(()=>no({code:'seek'}),8000);vid.addEventListener('seeked',()=>{clearTimeout(x);ok()},{once:true});vid.currentTime=Math.min(t,Math.max(0,(vid.duration||0)-.05))});
+async function frames(n,sig){const [a,b]=span(),back=vid.currentTime,W=on3?1000:vid.videoWidth,H=on3?625:vid.videoHeight,k=Math.min(1,1000/Math.max(W,H)),c=document.createElement('canvas'),g=c.getContext('2d'),out=[],at=[];c.width=Math.round(W*k);c.height=Math.round(H*k);vid.pause();
+ for(let i=0;i<n;i++){if(sig.aborted)throw{code:'cancelled'};const t=a+(b-a)*i/(n-1);if(Math.abs(vid.currentTime-t)>.001)await seek(t);if(on3)draw3();g.drawImage(on3?c3:vid,0,0,c.width,c.height);out.push(await new Promise(r=>c.toBlob(r,'image/jpeg',.82)));at.push((t-a).toFixed(2))}
+ vid.currentTime=back;return{out,at}}
+const WHY={not_granted:'Claude is not allowed on this page, so use the guide below.',sampling_disabled:'Claude is not available on this account. Use the guide below.',rate_limited:'Claude is busy or you have hit your usage limit. Try again later.',session_expired:'Sign in to Claude again, then retry.',invalid_json:'The answer came back garbled. Try again.',refused:'Claude would not read this clip. Use the guide below.',seek:'Could not step through this video. Try a shorter MP4 clip.'};
+$('vask').onclick=async()=>{if(!vid.videoWidth){$('vnote').textContent='Wait for the video to load first.';return}
+ ctl=new AbortController();const me=ctl;$('vask').disabled=true;$('vstop').hidden=false;$('vout').hidden=true;$('vnote').textContent='Taking frames from the corner...';
+ try{const n=Math.min(10,(await ask.limits()).images.maxCount),{out,at}=await frames(n,me.signal);$('vnote').textContent='Claude is reading '+n+' frames. This can take a minute.';
+ const a=await ask.json(`You are an experienced sprint-kart chassis tuner. The ${n} attached images are still frames, in order, from one corner on video. Times in seconds: ${at.join(', ')}. Camera: ${on3?'a flat view taken from a 360 camera on the kart, looking '+facing+', so straight lines near the edges may look stretched':$('v-cam').value}. Corner direction: ${$('v-turn').value}. Kart: ${MODELS[S.model].n}, a solid-axle kart with no suspension.
+Work out what the kart is doing. Compare steering-wheel angle with how the kart is actually rotating against the track edge. Push (understeer): steering increases but the kart runs wide. Loose (oversteer): the rear steps out and the hands unwind or countersteer. Hop: bouncing or lifting onto two wheels.
+Stills are weak evidence. If hands, front wheels or track edges are not clear enough, or the frames do not show a kart cornering, answer "unclear" and say what footage would help. Do not describe the people. Do not suggest setup changes.
+Reply with only JSON: {"problem":"push"|"loose"|"hop"|"none"|"unclear","where":"entry"|"mid"|"exit","confidence":"low"|"medium"|"high","saw":"one or two plain sentences naming the times you relied on","driver":"one sentence if driving, not the kart, could explain it, else empty"}`,{images:out,signal:me.signal,modelTier:'complex'});
+ if(me!==ctl)return;const p=['push','loose','hop','none','unclear'].includes(a?.problem)?a.problem:'unclear',w=PH[a?.where]?a.where:'mid',real=SYM[p],title=real?real+(p==='hop'?'':', '+PH[w].toLowerCase()):p==='none'?'No clear handling problem':'Not clear from this clip',cf=['low','medium','high'].includes(a?.confidence)?a.confidence:'low';
+ $('vout').innerHTML=`<div><h3>${title}</h3>${p==='unclear'?'':`<small class="sm">Confidence: ${cf}. Check it against what the driver felt.</small>`}<p>${esc(a?.saw)}</p>${a?.driver?`<p>${esc(a.driver)}</p>`:''}</div><div class="bar" style="margin:0">${real?`<button class="go" data-use="${p}" data-uph="${w}">See fixes</button>`:''}<button id="vlog">Add to log notes</button></div>`;
+ $('vout').hidden=false;$('vnote').textContent='';$('vlog').onclick=()=>{const x=$('f-note');x.value=(x.value?x.value+' ':'')+('Video: '+title+'. '+(a?.saw||'')).slice(0,400);toast('Added to the notes on the Log tab.')}
+ }catch(e){if(me===ctl)$('vnote').textContent=e?.code==='cancelled'?'':WHY[e?.code]||'That did not work. Try again, or use the guide below.';if(['not_granted','sampling_disabled','images_unavailable'].includes(e?.code))$('vask').hidden=true}
+ finally{if(me===ctl){$('vask').disabled=false;$('vstop').hidden=true}}};
+$('vstop').onclick=()=>ctl?.abort();
+async function video(){try{const a=await claude.use('sample');if(!a||!(await a.limits()).images)return;ask=a;$('vask').hidden=false;$('vnote').textContent='Sends up to 10 still frames to Claude, using your own Claude usage.'}catch(e){}}
+const F=['f-track','f-lap','f-grip','f-hot','f-note'],hot=window.claude?.hot;
+function start(d){d=d||{};if(d.tab){S=G.find(k=>k.id===d.cur)||S;tab=d.tab;sym=d.sym;ph=d.ph;grip=d.grip;F.forEach(i=>{if(d.f?.[i]!=null)$(i).value=d.f[i]})}else{const p=sorted('')[0];if(p)$('f-track').value=p.track}show(tab);all()}
+hot?.snapshot?.(()=>({cur:S.id,tab,sym,ph,grip,f:Object.fromEntries(F.map(i=>[i,$(i).value]))}));
+// restore a backup made by the offline app; every field is checked before it is used
+const str=(x,n)=>String(x??'').slice(0,n),nm=x=>x!=null&&Number.isFinite(+x)?+x:null,okId=x=>/^[\w-]{1,40}$/.test(x);
+const safeSet=(x,m,max)=>{const o=dry(m,max);for(const k in o)if(nm(x?.[k])!==null)o[k]=+x[k];return o};
+function safeKart(k){if(!okId(k?.id)||!MODELS[k.model])return null;const max=nm(k.max)||MODELS[k.model].max,o={id:k.id,name:str(k.name,40),model:k.model,engine:str(k.engine,40),type:str(k.type,30),frame:k.frame==='Soft'?'Soft':'Standard',max,set:safeSet(k.set,k.model,max),at:nm(k.at)||0};if(k.base)o.base=safeSet(k.base,k.model,max);if(nm(k.made))o.made=+k.made;return o}
+function safeSes(x){if(!okId(x?.id)||!nm(x.when))return null;const m=MODELS[x.model]?x.model:'ok',o={id:x.id,kart:str(x.kart,40),kname:str(x.kname,40),when:+x.when,at:nm(x.at)||+x.when,track:str(x.track,60)||'Track',lap:nm(x.lap),grip:['low','mid','high','rain'].includes(x.grip)?x.grip:'mid',hot:str(x.hot,12),note:str(x.note,600),ans:str(x.ans,4000),model:m,type:str(x.type,30),frame:str(x.frame,10),engine:str(x.engine,40),set:safeSet(x.set,m,MODELS[m].max)},t=x.tel;
+ if(t&&Array.isArray(t.laps)&&t.laps.length&&t.laps.every(v=>nm(v)!==null)&&nm(t.best)){o.tel={src:str(t.src,30),laps:t.laps.map(Number),best:+t.best,bestLap:nm(t.bestLap)||1,clean:(Array.isArray(t.clean)?t.clean:[]).map(Number).filter(n=>t.laps[n-1]!=null)};for(const k of['vmax','rpm','water','egt'])o.tel[k]=nm(t[k]);const c=t.trace;if(c&&nm(c.len)&&['v','t'].every(k=>Array.isArray(c[k])&&c[k].length===201&&c[k].every(v=>nm(v)!==null)))o.tel.trace={len:+c.len,v:c.v.map(Number),t:c.t.map(Number)}}return o}
+$('bload').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const say=t=>$('bnote').textContent=t;try{const j=JSON.parse(await f.text());if(j?.app!=='croc-kart-tuner'||!Array.isArray(j.G)||!Array.isArray(j.L))throw 0;const g=j.G.map(safeKart).filter(Boolean),l=j.L.map(safeSes).filter(Boolean),oldG=G,oldL=L,id=S.id;
+ const mix=(a,b)=>{const m=new Map(a.map(x=>[x.id,x]));for(const x of b)if(!m.has(x.id)||(m.get(x.id).at||0)<x.at)m.set(x.id,{...x,p:1});return[...m.values()]};
+ G=mix(G,g);L=mix(L,l);G.forEach(k=>{if(!k.at)stamp(k)});goneK=goneK.filter(x=>!G.some(k=>k.id===x));goneL=goneL.filter(x=>!L.some(k=>k.id===x));S=G.find(k=>k.id===id)||G[0];hist=[];last='';local();all();sync();say('Restored. You now have '+G.length+' karts and '+L.length+' sessions.');
+ toast('Backup restored.',()=>{const back=(now,old,gone)=>{for(const x of now){const o=old.find(y=>y.id===x.id);if(!o)gone.push(x.id);else if(o!==x)stamp(o)}return old};G=back(G,oldG,goneK);L=back(L,oldL,goneL);S=G.find(k=>k.id===id)||G[0];local();all();sync();say('Restore undone.')})}catch(err){say('That is not a backup from this app. Nothing was changed.')}};
+// backup and restore
+$('bsave').onclick=()=>{const d=new Date(),n='kart-tuner-backup-'+[d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,'0')).join('-')+'.json',b=new Blob([JSON.stringify({app:'croc-kart-tuner',v:1,at:Date.now(),G,L})],{type:'application/json'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);$('bnote').textContent='Backup made with '+G.length+' karts and '+L.length+' sessions: '+n};
+// questions for Claude: prepared here, kept on the device until sent through the share menu
+let Q=[],now=null,purl='';const odb=new Promise((ok,no)=>{const r=indexedDB.open('kart-asks',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});odb.catch(()=>{});
+const qdb=async(m,f)=>{const d=await odb;return new Promise((ok,no)=>{const t=d.transaction('q',m),r=f(t.objectStore('q'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
+const setup=x=>DEF.filter(d=>uses(d.k,x.model)).map(d=>'- '+d.n+': '+fmt(d.k,{...DRY,...x.set}[d.k],x.model)).join('\n');
+const about=x=>`Kart: Croc ${MODELS[x.model].n}${x.type?', '+x.type:''}, ${x.frame||'Standard'} frame. Engine: ${x.engine||'not stated'}.\nSetup:\n${setup(x)}`;
+function waiting(){const w=Q.filter(q=>!q.sent),on=navigator.onLine;$('wait').hidden=!w.length;$('wait').innerHTML=w.length?`<b>${w.length===1?'1 question':w.length+' questions'} ready for Claude</b><span class="sm">${on?'You are online, so you can send now.':'No signal. They are saved here until you are back online.'}</span><div class="bar" style="margin:8px 0 0">${w.map(q=>`<button data-wq="${esc(q.id)}">${esc(q.title)}</button>`).join('')}</div>`:''}
+async function addAsk(q){q={id:'q'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),at:Date.now(),...q};Q.push(q);let kept=true;try{await qdb('readwrite',o=>o.put(q))}catch(e){kept=false}waiting();openAsk(q.id);if(!kept)$('cds').textContent='This question could not be stored. Send it before you close the app.'}
+function openAsk(id){const q=Q.find(x=>x.id===id);if(!q)return;now=q;$('cdh').textContent=q.title;$('cds').textContent=navigator.onLine?'Ready to send.':'No signal. This is saved on the device, so you can send it later.';$('cdt').textContent=q.text;if(purl)URL.revokeObjectURL(purl);purl=q.pic?URL.createObjectURL(q.pic):'';$('cdi').hidden=$('csave').hidden=!q.pic;if(q.pic){$('cdi').src=purl;$('csave').href=purl}$('cans').value='';$('cshare').hidden=!navigator.share;if(!$('cd').open)$('cd').showModal()}
+const copyQ=async()=>{try{await navigator.clipboard.writeText(now.text);return true}catch(e){return false}},done=async()=>{const q=now;q.sent=1;waiting();try{await qdb('readwrite',o=>o.put(q))}catch(e){}};
+$('ccopy').onclick=async()=>{$('cds').textContent=await copyQ()?'Question copied. Paste it into a new Claude chat.':'Copying was blocked. Open Read the question and copy it by hand.'};
+$('cshare').onclick=async()=>{const q=now,f=q.pic?[new File([q.pic],'kart-corner.jpg',{type:'image/jpeg'})]:[],x={text:q.text};if(f.length&&navigator.canShare?.({files:f}))x.files=f;copyQ();try{await navigator.share(x);await done();$('cds').textContent='Shared. '+(f.length&&!x.files?'The picture could not be shared, so save it and attach it. ':'')+'If the question did not come through, it is on your clipboard to paste. Come back here with the answer.'}catch(e){if(e?.name!=='AbortError')$('cds').textContent='Sharing did not work here. Use Copy question and Open Claude.'}};
+$('ckeep').onclick=async()=>{const a=$('cans').value.trim();if(!a){$('cans').focus();return}const x=now.ses&&L.find(l=>l.id===now.ses);if(now.ses&&!x){$('cds').textContent='That session was deleted, so there is nowhere to keep this answer.';return}if(x){x.ans=a;stamp(x);local();list()}else{const n=$('f-note');n.value=((n.value?n.value+' ':'')+'Claude on video: '+a).slice(0,600)}await done();$('cd').close();toast(x?'Answer saved with the session.':'Answer added to the notes on the Log tab. Save the session to keep it.')};
+$('cdel').onclick=async()=>{const q=now;Q=Q.filter(x=>x!==q);$('cd').close();waiting();try{await qdb('readwrite',o=>o.delete(q.id))}catch(e){}toast('Question deleted.',async()=>{Q.push(q);waiting();try{await qdb('readwrite',o=>o.put(q))}catch(e){}})};
+$('cclose').onclick=()=>$('cd').close();addEventListener('online',waiting);addEventListener('offline',waiting);
+function askSession(id){const x=L.find(l=>l.id===id);if(!x)return;const p=sorted(x.kart).find(y=>y.when<x.when&&y.track.toLowerCase()===x.track.toLowerCase()&&y.grip===x.grip),t=x.tel,g={low:'low',mid:'medium',high:'high',rain:'rain'}[x.grip],c=p&&changes({...DRY,...p.set},{...DRY,...x.set},x.model);
+ addAsk({ses:id,title:'Session at '+x.track,text:`You are an experienced sprint-kart chassis tuner. Read this session and tell me the one change to try first, why, and what I should see if it works. If you need to know what the driver felt, ask me first. Do not guess whether it pushed or was loose from lap times alone.\n\n${about(x)}\n\nTrack: ${x.track}, ${g} grip. Best lap ${lap(x.lap)}.${x.hot?' Hot pressure '+x.hot+' psi.':''}${t?`\nLaps: ${t.laps.map(lap).join(', ')}.${t.vmax!=null?' Top speed '+sp(t.vmax)+'.':''}${t.rpm!=null?' Peak rpm '+Math.round(t.rpm)+'.':''}`:''}${p?`\nSession before it here: best ${lap(p.lap)}. Changed since then: ${c.join('; ')||'nothing'}.`:''}${x.note?'\nNotes: '+x.note:''}`})}
+$('vprep').onclick=async()=>{if(!vid.videoWidth){$('vnote').textContent='Wait for the video to load first.';return}const b=$('vprep');b.disabled=true;$('vnote').textContent='Taking frames from the corner...';
+ try{const {out,at}=await frames(6,{aborted:false}),im=await Promise.all(out.map(o=>createImageBitmap(o))),w=780,h=Math.round(w*im[0].height/im[0].width),c=document.createElement('canvas'),g=c.getContext('2d');c.width=w*2+8;c.height=h*3+16;g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);im.forEach((m,i)=>{const X=i%2*(w+8),Y=(i>>1)*(h+8);g.drawImage(m,X,Y,w,h);g.fillStyle='#000';g.fillRect(X,Y,150,42);g.fillStyle='#fff';g.font='600 28px sans-serif';g.fillText((i+1)+':  '+at[i]+' s',X+10,Y+31)});
+ const pic=await new Promise(r=>c.toBlob(r,'image/jpeg',.86));$('vnote').textContent='';await addAsk({title:'Corner video, '+(S.name||'kart'),pic,text:`You are an experienced sprint-kart chassis tuner. The attached picture has six frames, numbered in order, from one corner on video. Camera: ${on3?'a flat view from a 360 camera on the kart, looking '+facing:$('v-cam').value}. Corner direction: ${$('v-turn').value}.\n\nIs the kart pushing, loose, hopping, or none of these, and where in the corner? Compare the steering angle with how the kart actually turns. Say how sure you are and which frames show it. If the frames are not clear enough, say so and tell me what to film. Then suggest the one setup change to try first.\n\n${about(S)}`})}
+ catch(e){$('vnote').textContent=WHY[e?.code]||'Could not take frames from this video. Try a shorter MP4 clip.'}finally{b.disabled=false}};
+qdb('readonly',o=>o.getAll()).then(a=>{const old=Date.now()-6048e5,has=new Set(Q.map(q=>q.id));for(const q of a)if(q.sent&&q.at<old)qdb('readwrite',o=>o.delete(q.id)).catch(()=>{});else if(!has.has(q.id))Q.push(q);waiting()}).catch(()=>{});
+// install and offline
+{const inApp=matchMedia('(display-mode: standalone)').matches||navigator.standalone,ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);$('inst').hidden=!!inApp;
+ $('instt').textContent=ios?'In Safari, tap Share, then Add to Home Screen. Open it once from the new icon while you still have signal. Use the icon from then on: the icon and Safari keep separate data.':'In Chrome or Edge, open the browser menu and choose Install app or Add to Home screen. Open it once while you still have signal.';
+ let ev=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;$('instb').hidden=false});$('instb').onclick=async()=>{if(!ev)return;ev.prompt();await ev.userChoice;ev=null;$('instb').hidden=true};addEventListener('appinstalled',()=>$('inst').hidden=true);
+ navigator.storage?.persist?.().catch(()=>{});if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+start(hot?.data);hot?.ready?.(start);if(window.claude?.use){connect();video()}
+}</script></body></html>
