@@ -63,7 +63,7 @@ video{display:block;width:100%;max-height:62vh;background:#000;border-radius:8px
 #tel:not(:empty){margin:0 0 20px}
 #vstage{position:relative}#v3{display:block;width:100%;aspect-ratio:16/10;max-height:62vh;background:#000;border-radius:8px;touch-action:none;cursor:grab}
 #vstage.is3 video{position:absolute;width:2px;height:2px;opacity:.01;pointer-events:none}.vplay{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;margin-top:10px}.vplay input{padding:0;accent-color:var(--go)}
-.pills{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,164px);justify-content:space-evenly;gap:6px 8px;text-align:center;margin-top:8px}.pills p{grid-column:1/-1;margin:6px 0 0;text-align:left}.pills h4{margin:0;font-size:16px}
+.pills{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,164px);justify-content:space-evenly;gap:6px 8px;text-align:center;margin-top:8px}.pills .w{grid-column:1/-1;text-align:left;min-width:0}.pills select{width:100%;margin-top:6px}.pills p{margin:8px 0}.pills .form{margin:8px 0}.res{display:flex;gap:28px;font-size:18px}.res b{font-size:24px}.warn{color:var(--hot);font-weight:600}.pills table{width:100%;border-collapse:collapse;font-size:15px}.pills caption{text-align:left;font-weight:600;padding:4px 0}.pills td,.pills th{text-align:left;padding:5px 8px 5px 0;border-top:1px solid var(--line)}.dial button:disabled{opacity:.35}.pills h4{margin:0;font-size:16px}
 .dial{position:relative;width:164px;height:164px}.dial svg{position:absolute;inset:0}.pb{fill:var(--field);stroke:var(--soft);stroke-width:2}.ph{fill:var(--hot)}
 .dial button{position:absolute;width:44px;height:44px;min-height:0;padding:0;transform:translate(-50%,-50%);border:0;background:none;border-radius:50%;font-size:14px;color:var(--ink)}.dial i{display:block;width:10px;height:10px;margin:auto;border-radius:50%;background:var(--soft)}.dial [aria-pressed=true]{color:var(--hot);text-decoration:underline}.dial [aria-pressed=true] i{background:var(--hot)}
 dialog{border:0;border-radius:10px;padding:20px;width:min(600px,calc(100vw - 24px));max-height:90vh;overflow:auto;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#000a}dialog img{width:100%;border-radius:6px}.btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;font-weight:600;text-decoration:none}
@@ -119,17 +119,22 @@ const MODELS={mc04:{n:'MC-04 cadet',z:'Cadet',max:1060,tube:'28 mm',wb:'950 mm',
 const ZL=['ZL3 soft','ZL4 medium','ZL5 medium-hard','ZL6 hard','ZL8 extra hard'],K=['Soft','Medium','Medium-hard','Hard','K8 extra hard'],M=['M1 extra soft','M2 soft','M3 medium','M4 hard','M5 extra hard'];
 const pm=v=>(v>0?'+':v<0?'−':'')+Math.abs(v),mc01=()=>S.model==='ok'||S.model==='kz';
 const PN=['Front','Front-outside','Outside','Back-outside','Back','Back-inside','Inside','Front-inside'],px=i=>Math.sin(i*Math.PI/4),pf=i=>Math.cos(i*Math.PI/4);
-const casterOf=(t,b)=>{const v=1.5*(pf(b)-pf(t));return Math.sign(v)*Math.round(Math.abs(v)-1e-9)||0},leanOf=(t,b)=>px(t)-px(b);
-// the pill pair that gives this caster with the least camber change, then the least turning
-function pair(c,from={}){const T=from.pt??0,B=from.pb??0,w=leanOf(T,B),g=(a,b)=>Math.min((a-b+8)%8,(b-a+8)%8);let best=null;for(let pt=0;pt<8;pt++)for(let pb=0;pb<8;pb++)if(casterOf(pt,pb)===c){const q=20*Math.abs(leanOf(pt,pb)-w)+g(pt,T)+g(pb,B);if(!best||q<best.q-1e-9)best={q,pt,pb}}return{pt:best.pt,pb:best.pb}}
-const okP=v=>Number.isInteger(v)&&v>=0&&v<8,np=o=>okP(o.pt)&&okP(o.pb)?{...o,caster:casterOf(o.pt,o.pb)}:{...o,...pair(Math.max(-3,Math.min(3,Math.round(+o.caster||0))))};
-const pills=x=>'top pill '+PN[x.pt].toLowerCase()+', bottom pill '+PN[x.pb].toLowerCase();
+// pill sizes in degrees: 1 degree and centered are fixed by name; standard and half size are assumed until the team enters them
+const PT=['Standard','1 degree','Half size','Centered'],size=(o,t)=>t===3?0:t===1?1:t===2?o.z2??(o.z0??1.5)/2:o.z0??1.5,r1=v=>Math.round(v*10)/10||0;
+const geo=(o,pt=o.pt,pb=o.pb,tt=o.tt,tb=o.tb)=>{const a=size(o,tt),b=size(o,tb);return{c:b*pf(pb)-a*pf(pt),l:a*px(pt)-b*px(pb)}};
+const OLD={'-3':[0,4],'-2':[1,3],'-1':[1,2],0:[0,0],1:[2,1],2:[3,1],3:[4,0]},isI=(v,n)=>Number.isInteger(v)&&v>=0&&v<n,okZ=v=>typeof v==='number'&&v>0&&v<=6;
+const np=x=>{const o={...x};if(!isI(o.pt,8)||!isI(o.pb,8))[o.pt,o.pb]=OLD[Math.max(-3,Math.min(3,Math.round(+o.caster||0)))];for(const k of['tt','tb'])if(!isI(o[k],4))o[k]=0;for(const k of['z0','z2'])if(!okZ(o[k]))delete o[k];o.caster=r1(geo(o).c);return o};
+// next useful pill move: a modest caster change with the least camber change and least turning, using the pills already fitted
+function moveP(o,n){const u=Math.max(size(o,o.tt),size(o,o.tb));if(!u)return null;const w=geo(o),t=(a,b)=>Math.min((a-b+8)%8,(b-a+8)%8);let best=null;for(let pt=0;pt<8;pt++)for(let pb=0;pb<8;pb++){const g=geo(o,pt,pb),d=(g.c-w.c)*n/u;if(d<.25||r1(g.c)===r1(w.c))continue;const q=3*Math.abs(d-.7)+5*Math.abs(g.l-w.l)/u+.15*(t(pt,o.pt)+t(pb,o.pb));if(!best||q<best.q-1e-9)best={q,pt,pb,caster:r1(g.c)}}return best&&{pt:best.pt,pb:best.pb,caster:best.caster}}
+const pills=x=>['pt','pb'].filter(k=>x[k==='pt'?'tt':'tb']!==3).map(k=>(k==='pt'?'top pill ':'bottom pill ')+PN[x[k]].toLowerCase()).join(', ');
 const DEF=[
 {k:'front',n:'Front spacers',min:0,max:40,st:5,f:v=>v+' mm/side',h:()=>mc01()?'MC-01 designer ran 10, never over 25 (about 2016)':'Match both sides. General kart'},
 {k:'rear',n:'Rear width',get min(){return S.max-120},get max(){return S.max},st:10,f:v=>v+' mm',h:()=>mc01()?'MC-01 designer ran 1400, the usual maximum':'Up to your class limit of '+S.max+' mm'},
 {k:'axle',n:'Axle',o:(m=S.model)=>m==='mc06'?K:m==='mc04'?M:ZL,h:'Stiffer usually frees the rear'},
 {k:'bar',n:'Front bar',o:()=>['Out','Flat','Upright'],h:()=>mc01()?'Flat is softer and freer, upright is stiffer':'If your frame has one. Upright is stiffer'},
-{k:'caster',n:'Caster',min:-3,max:3,st:1,f:v=>v?(v>0?'+':'−')+Math.abs(v)+' step'+(Math.abs(v)>1?'s':''):'Neutral',h:'Tap where the bolt hole sits in each pill'},
+{k:'caster',n:'Caster from pills',min:-12,max:12,st:1,f:v=>pm(v)+'°',h:'Compared with centered pills. Pick the pills, then tap where each bolt hole sits'},
+{k:'tt',n:'Top pill',pill:1,o:()=>PT},
+{k:'tb',n:'Bottom pill',pill:1,o:()=>PT},
 {k:'pt',n:'Top pill hole',pill:1,o:()=>PN},
 {k:'pb',n:'Bottom pill hole',pill:1,o:()=>PN},
 {k:'camber',n:'Front camber',min:-3,max:3,st:.5,f:v=>(v>0?'+':v<0?'−':'')+Math.abs(v)+'°',h:'Set with driver seated; read by tire wear'},
@@ -143,7 +148,7 @@ const DEF=[
 const D=Object.fromEntries(DEF.map(d=>[d.k,d]));
 const DRY={front:10,rear:1400,axle:1,bar:1,caster:0,camber:0,toe:1,rideR:1,hubs:1,struts:0,seat:0,psi:12,bias:0};
 const dry0=(m,max)=>({...DRY,rear:max,axle:m==='mc04'?2:1,bar:m==='mc04'?0:1,front:10}),dry=(m,max)=>np(dry0(m,max));
-const RAIN={front:25,rear:1360,axle:0,bar:2,caster:3,pt:4,pb:0,camber:0,toe:4,rideR:2,hubs:2,struts:0,seat:0};
+const RAIN={front:25,rear:1360,axle:0,bar:2,pt:4,pb:0,camber:0,toe:4,rideR:2,hubs:2,struts:0,seat:0};
 const lo=d=>d.o?0:d.min,hi=d=>d.o?d.o().length-1:d.max,fmt=(k,v,m)=>D[k].o?D[k].o(m)[v]??'?':D[k].f(v),uses=(k,m=S.model)=>k!=='bias'||m==='kz';
 const TYPES={mc04:[],ok:['Type 2'],mc06:[],kz:['Type 11','Type 10R']};
 const kart0=(id,name,model,engine,type='')=>({id,name,model,engine,type,frame:'Standard',max:MODELS[model].max,set:dry(model,MODELS[model].max),at:0});
@@ -153,8 +158,9 @@ let G=starters(),S=G[0],L=[],goneK=[],goneL=[],hist=[],last='',tab='setup',sym='
 // storage: this browser first, then the shared store for everyone the page is shared with
 // your own baseline: this kart's, else another kart's with the same chassis and frame type
 const owner=()=>S.base?S:S.type?G.find(k=>k.base&&k.model===S.model&&(k.type||'').toLowerCase()===S.type.toLowerCase()):null;
-const fit=x=>np({...dry0(S.model,S.max),...x,rear:Math.min(S.max,Math.max(S.max-120,x.rear))});
-const withv=(k,v)=>({...S.set,[k]:v,...(k==='caster'?pair(v,S.set):{})});
+const fit=x=>np({...dry0(S.model,S.max),...x,rear:Math.min(S.max,Math.max(S.max-120,x.rear)),z0:S.set.z0,z2:S.set.z2});
+const keep=()=>({psi:S.set.psi,tt:S.set.tt,tb:S.set.tb,z0:S.set.z0,z2:S.set.z2});
+const withv=(k,v)=>({...S.set,[k]:v,...(k==='caster'?moveP(S.set,v>S.set.caster?1:-1):{})});
 const LS='croc-tuner-v2';let full=false;let db=null,cloud='wait';
 const local=()=>{try{localStorage.setItem(LS,JSON.stringify({G,L,goneK,goneL,cur:S.id}));full=false}catch(e){full=true}};
 try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j?.G?.length){G=j.G.map(fixk);L=j.L||[];goneK=j.goneK||[];goneL=j.goneL||[];S=G.find(k=>k.id===j.cur)||G[0]}}catch(e){}
@@ -174,7 +180,7 @@ async function connect(){try{db=await claude.use('db');if(!db)return;const bad=(
  db.collection('sessions').onSnapshot(q=>{if(q.metadata?.fromCache)return;L=merge(L,q.docs,goneL);local();list();draw()},bad);sync()}catch(e){cloud='err';note()}}
 
 const sorted=id=>L.filter(s=>!id||s.kart===id).sort((a,b)=>b.when-a.when);
-const changes=(a,b,m)=>(a=np(a),b=np(b),DEF).filter(d=>uses(d.k,m)&&a[d.k]!==b[d.k]).map(d=>d.n+' '+fmt(d.k,a[d.k],m)+' → '+fmt(d.k,b[d.k],m));
+const changes=(a,b,m)=>(b=np(b),a=np({...a,z0:b.z0,z2:b.z2}),DEF).filter(d=>uses(d.k,m)&&a[d.k]!==b[d.k]).map(d=>d.n+' '+fmt(d.k,a[d.k],m)+' → '+fmt(d.k,b[d.k],m));
 function put(next,k){hist.push(copy(S.set));if(hist.length>40)hist.shift();S.set=next;last=k||'';save();draw()}
 function undo(){if(!hist.length)return;S.set=hist.pop();last='';save();draw()}
 function toast(m,fn){$('tmsg').textContent=m;$('tundo').hidden=!fn;$('tundo').onclick=()=>{fn();$('toast').hidden=true};$('toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,7000)}
@@ -202,7 +208,9 @@ function kart(){const s=S.set,c=195,fy=118+s.front*.75,ry=150-(S.max-s.rear)*.35
  ${t(12,c-2,'Bar','bar','start')}${t(12,c+20,fmt('bar',s.bar).toLowerCase(),'bar','start')}
  ${t(fx+46,Math.max(c+fy+8,330),'Caster '+fmt('caster',s.caster).toLowerCase(),'caster','start')}${t(rx+50,c+ry+6,fmt('hubs',s.hubs)+' hubs','hubs','start')}</g>`}
 
-$('sets').innerHTML=DEF.filter(d=>!d.pill).map(d=>`<div class="row" id="r-${d.k}"><div><h3>${d.n}</h3><small id="h-${d.k}"></small></div><div class="step"><button data-k="${d.k}" data-d="-1" aria-label="${d.n} down">−</button><span class="v" id="v-${d.k}" aria-live="polite"></span><button data-k="${d.k}" data-d="1" aria-label="${d.n} up">+</button></div>${d.k==='caster'?`<div class="pills">${['pt','pb'].map(k=>`<div><h4>${k==='pt'?'Top pill':'Bottom pill'}</h4><div class="dial" role="group" aria-label="${D[k].n}"><svg viewBox="0 0 164 164" aria-hidden="true"><circle cx="82" cy="82" r="37" class="pb"/><circle id="ph-${k}" r="12" class="ph"/></svg>${PN.map((n,i)=>`<button data-pill="${k}" data-at="${i}" aria-label="${n}" style="left:${(82+59*px(i)).toFixed(1)}px;top:${(82-59*pf(i)).toFixed(1)}px">${i%2?'<i></i>':['Front','Out','Back','In'][i/2]}</button>`).join('')}</div><b id="pn-${k}"></b></div>`).join('')}<p class="sm" id="pillt" role="status"></p></div>`:''}</div>`).join('');
+$('sets').innerHTML=DEF.filter(d=>!d.pill).map(d=>`<div class="row" id="r-${d.k}"><div><h3>${d.n}</h3><small id="h-${d.k}"></small></div><div class="step"><button data-k="${d.k}" data-d="-1" aria-label="${d.n} down">−</button><span class="v" id="v-${d.k}" aria-live="polite"></span><button data-k="${d.k}" data-d="1" aria-label="${d.n} up">+</button></div>${d.k==='caster'?`<div class="pills">${['pt','pb'].map(k=>`<div><h4>${k==='pt'?'Top pill':'Bottom pill'}</h4><div class="dial" role="group" aria-label="${D[k].n}"><svg viewBox="0 0 164 164" aria-hidden="true"><circle cx="82" cy="82" r="37" class="pb"/><circle id="ph-${k}" r="12" class="ph"/></svg>${PN.map((n,i)=>`<button data-pill="${k}" data-at="${i}" aria-label="${n}" style="left:${(82+59*px(i)).toFixed(1)}px;top:${(82-59*pf(i)).toFixed(1)}px">${i%2?'<i></i>':['Front','Out','Back','In'][i/2]}</button>`).join('')}</div><b id="pn-${k}"></b><select data-ptype="${k==='pt'?'tt':'tb'}" aria-label="${k==='pt'?'Top':'Bottom'} pill type">${PT.map((n,i)=>`<option value="${i}">${n}</option>`).join('')}</select></div>`).join('')}<div class="w" id="pillt" role="status"></div>
+<details class="w"><summary>Pill sizes, and how to measure one</summary><div class="form"><label>Standard pill, degrees<input id="z0" inputmode="decimal" maxlength="5"></label><label>Half-size pill, degrees<input id="z2" inputmode="decimal" maxlength="5"></label></div><p class="sm">Used for every kart. Croc's shop listings do not state these sizes. Until you enter them, the app assumes 1.5° for standard, a common size on other brands, and half of that for half size. Leave a box empty to go back to that.</p>
+<p><b>Measure a pill:</b> how far the center of the hole is from the center of the pill, and the distance between the top and bottom pills on the yoke.</p><div class="form"><label>Hole off center, mm<input id="zo" inputmode="decimal" maxlength="5"></label><label>Top pill to bottom pill, mm<input id="zh" inputmode="decimal" maxlength="5"></label></div><p id="zr" role="status"></p></details></div>`:''}</div>`).join('');
 $('model').innerHTML=Object.entries(MODELS).map(([k,m])=>`<option value="${k}">${m.n}</option>`).join('');
 $('specs').innerHTML=Object.values(MODELS).map(m=>`<div><h3>${m.n}</h3><dl><dt>Tubes</dt><dd>${m.tube}</dd><dt>Wheelbase</dt><dd>${m.wb}</dd><dt>Axle</dt><dd>${m.ax}</dd><dt>Brakes</dt><dd>${m.br}</dd></dl></div>`).join('');
 for(const [id,l] of[['ax',ZL],['axm',M]])$(id).innerHTML=l.map((a,i)=>`<div><span>${a}</span><i style="width:${(i+1)*20}%"></i></div>`).join('');
@@ -220,7 +228,7 @@ bog:[['hubs',-1,8,0,0,'Shorter hubs free the rear so the engine pulls out of the
 fade:[['psi',-1,9,0,0,'Slows pressure build so the tires last.'],['hubs',-1,5,0,1,'Less sliding load on the rears.'],['toe',-1,4,0,0,'Less scrub, less front heat.']],
 cold:[['psi',1,9,0,0,'Brings the tires up to temperature sooner.'],['toe',1,4,0,0,'A little scrub puts heat in the fronts.'],['rideR',1,3,1,-1,'Works the tires harder.']],side:[]};
 const SYM={push:'Pushes (understeer)',loose:'Loose (oversteer)',hop:'Hops or tips',bog:'Bogs off corners',fade:'Fades late in the run',cold:'Slow to come in',side:'Bad one way only'},PH={entry:'Entry',mid:'Middle',exit:'Exit'},GR={low:'Low',mid:'Medium',high:'High'};
-const step=(k,n)=>{const d=D[k],v=S.set[k]+n*(d.o?1:d.st);return v>=lo(d)&&v<=hi(d)?+v.toFixed(1):null};
+const step=(k,n)=>{if(k==='caster')return moveP(S.set,n)?.caster??null;const d=D[k],v=S.set[k]+n*(d.o?1:d.st);return v>=lo(d)&&v<=hi(d)?+v.toFixed(1):null};
 function advise(){const key=sym==='push'||sym==='loose'?sym+'-'+ph:sym,out=[];
  for(const [k,n,w,l,h,why] of R[key]){if(!uses(k))continue;if(k==='bar'&&S.set.bar===0)continue;const to=step(k,n);if(to===null)continue;if(k==='front'&&n>0&&to>25&&mc01())continue;
   let sc=w+(grip==='low'?l:grip==='high'?h:0);if(sc<=0)continue;
@@ -239,16 +247,23 @@ function list(){const every=$('allk').checked,a=sorted(every?'':S.id);$('list').
 
 function karts(){$('karts').innerHTML=G.map(k=>`<button id="kb-${esc(k.id)}" data-kart="${esc(k.id)}" aria-pressed="${k===S}">${esc(k.name||'Unnamed')}<small>${esc(k.type||MODELS[k.model].z)}, ${esc(k.engine||'no engine')}</small></button>`).join('')+'<button id="addk">Add kart<small>Any size</small></button>'}
 function pick(k,open){S=k;hist=[];last='';$('toast').hidden=true;$('kd').open=!!open;local();all();$('kb-'+k.id)?.scrollIntoView({block:'nearest',inline:'nearest'})}
-function drawP(){const x=S.set;for(const k of['pt','pb']){const i=x[k],h=$('ph-'+k);h.setAttribute('cx',82+20*px(i));h.setAttribute('cy',82-20*pf(i));$('pn-'+k).textContent='Hole '+PN[i].toLowerCase();document.querySelectorAll(`[data-pill=${k}]`).forEach(b=>b.setAttribute('aria-pressed',+b.dataset.at===i))}const w=leanOf(x.pt,x.pb);$('pillt').textContent=(Math.abs(w)<.15?'These pills do not change camber.':'These pills also move camber '+(w<0?'negative':'positive')+'. Check it with a gauge, then recheck toe.')+' Right side of the kart from above, front at the top. Mirror it on the left.'}
-function draw(){kart();drawP();$('kn').textContent=(S.name||'Unnamed')+' setup';for(const d of DEF){if(d.pill)continue;$('r-'+d.k).hidden=!uses(d.k);$('h-'+d.k).textContent=typeof d.h==='function'?d.h():d.h;const v=S.set[d.k],e=$('v-'+d.k);e.textContent=fmt(d.k,v);e.classList.toggle('ch',last===d.k);const b=e.parentNode.children;b[0].disabled=v<=lo(d);b[2].disabled=v>=hi(d)}
+function drawP(){const x=S.set;for(const k of['pt','pb']){const i=x[k],h=$('ph-'+k);h.setAttribute('cx',82+20*px(i));h.setAttribute('cy',82-20*pf(i));$('pn-'+k).textContent='Hole '+PN[i].toLowerCase();document.querySelectorAll(`[data-pill=${k}]`).forEach(b=>b.setAttribute('aria-pressed',+b.dataset.at===i))}for(const k of['tt','tb']){const p=k==='tt'?'pt':'pb',c=x[k]===3;document.querySelector(`[data-ptype=${k}]`).value=x[k];if(c){$('ph-'+p).setAttribute('cx',82);$('ph-'+p).setAttribute('cy',82);$('pn-'+p).textContent='Hole centered'}document.querySelectorAll(`[data-pill=${p}]`).forEach(b=>{b.disabled=c;if(c)b.setAttribute('aria-pressed',false)})}
+ const g=geo(x),d=v=>pm(r1(v))+'°',guess=[x.tt,x.tb].some(t=>t===0&&x.z0==null||t===2&&x.z2==null);
+ $('pillt').innerHTML=`<p class="res"><span>Caster <b>${d(g.c)}</b></span><span>Camber <b>${d(g.l)}</b></span></p>${guess?'<p class="warn">Estimate: the pill size is assumed. Enter yours under Pill sizes.</p>':''}<table><caption>Same hole positions, other pills top and bottom</caption><tr><th>Pills</th><th>Caster</th><th>Camber</th></tr>${[0,1,2].map(t=>{const q=geo(x,x.pt,x.pb,t,t);return`<tr><td>${PT[t]}, ${+size(x,t).toFixed(2)}°</td><td>${d(q.c)}</td><td>${d(q.l)}</td></tr>`}).join('')}</table><p class="sm">Right side of the kart from above, front at the top. Mirror it on the left. Plus camber leans the top of the wheel out. After any move, check camber with a gauge and reset toe.</p>`;
+ for(const k of['z0','z2'])if(document.activeElement!==$(k)){$(k).value=x[k]??'';$(k).placeholder=size(x,+k[1])+' assumed'}}
+function draw(){kart();drawP();$('kn').textContent=(S.name||'Unnamed')+' setup';for(const d of DEF){if(d.pill)continue;$('r-'+d.k).hidden=!uses(d.k);$('h-'+d.k).textContent=typeof d.h==='function'?d.h():d.h;const v=S.set[d.k],e=$('v-'+d.k);e.textContent=fmt(d.k,v);e.classList.toggle('ch',last===d.k);const b=e.parentNode.children;b[0].disabled=step(d.k,-1)===null;b[2].disabled=step(d.k,1)===null}
  $('undo').disabled=!hist.length;$('pdry').textContent=owner()?'Load baseline':'Load dry start';const p=sorted(S.id)[0],c=p&&changes({...DRY,...p.set},S.set);$('diff').textContent=!p?'Match these to your kart, then log a session as your baseline.':c.length?'Changed since your last session: '+c.join('; ')+'.':'Same as your last logged session.';fixes()}
 function fields(){for(const [i,v] of[['name',S.name],['model',S.model],['type',S.type],['engine',S.engine],['frame',S.frame],['maxr',S.max]])if(document.activeElement!==$(i))$(i).value=v??'';$('engs').innerHTML=MODELS[S.model].e.map(e=>`<option value="${e}">`).join('');$('types').innerHTML=TYPES[S.model].map(e=>`<option value="${e}">`).join('');$('delk').disabled=G.length<2}
 function all(){karts();fields();draw();list();note()}
 function show(t){tab=t;document.querySelectorAll('[role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==t)}
 for(const k of['name','type','engine','frame'])$(k).oninput=e=>{S[k]=e.target.value;save();karts();draw()};
-$('model').onchange=e=>{const m=e.target.value;S.model=m;S.type=TYPES[m][0]||'';delete S.base;S.max=MODELS[m].max;S.set={...dry(m,S.max),psi:S.set.psi};if(!MODELS[m].e.includes(S.engine))S.engine=MODELS[m].e[0];hist=[];last='';save();all();toast('Chassis changed. Settings went back to its dry start.')};
+$('model').onchange=e=>{const m=e.target.value;S.model=m;S.type=TYPES[m][0]||'';delete S.base;S.max=MODELS[m].max;S.set=np({...dry(m,S.max),...keep()});if(!MODELS[m].e.includes(S.engine))S.engine=MODELS[m].e[0];hist=[];last='';save();all();toast('Chassis changed. Settings went back to its dry start.')};
 $('maxr').onchange=e=>{const v=+e.target.value;if(!(v>=800&&v<=1500)){e.target.value=S.max;toast('Rear width limit must be between 800 and 1500 mm.');return}S.max=v;S.set.rear=Math.min(v,Math.max(v-120,S.set.rear));hist=[];save();draw()};
 $('allk').onchange=list;
+document.querySelectorAll('[data-ptype]').forEach(e=>e.onchange=()=>put(np({...S.set,[e.dataset.ptype]:+e.value}),'caster'));
+const num=e=>{const v=parseFloat(e.value.replace(',','.'));return Number.isFinite(v)?v:null};
+for(const k of['z0','z2'])$(k).onchange=e=>{const v=num(e.target);if(e.target.value.trim()&&!okZ(v)){e.target.value=S.set[k]??'';toast('Pill size must be more than 0 and no more than 6 degrees.');return}hist=[];for(const g of G){g.set=np({...g.set,[k]:v??undefined});if(g!==S)stamp(g)}save();draw();toast('Pill size saved for every kart.')};
+$('zo').oninput=$('zh').oninput=()=>{const o=num($('zo')),h=num($('zh'));$('zr').textContent=o>0&&h>20&&o<h/4?'That pill is about '+(Math.atan(o/h)*180/Math.PI).toFixed(1)+' degrees.':''};
 function add(k){k.id='k'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);k.made=Date.now();G.push(k);pick(k,true);save();show('setup');$('name').focus();$('name').select()}
 $('dup').onclick=()=>{const k=copy(S);k.at=0;k.name=S.name+' copy';add(k);toast('Copied. Change the name and engine package.')};
 $('delk').onclick=()=>{const k=S,i=G.indexOf(k);if(G.length<2)return;save();G=G.filter(x=>x!==k);goneK.push(k.id);pick(G[Math.max(0,i-1)]);sync();toast((k.name||'Kart')+' deleted. Its sessions stay under Show every kart.',()=>{goneK=goneK.filter(g=>g!==k.id);G.splice(i,0,k);stamp(k);pick(k);sync()})};
@@ -260,7 +275,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.tab){show(d.tab);const y=document.querySelector('.tabbar').previousElementSibling.offsetHeight;if(scrollY>y)scrollTo(0,y)}
  else if(d.k){const v=step(d.k,+d.d);if(v!==null)put(withv(d.k,v),d.k)}
  else if(d.pill){const n=np({...S.set,[d.pill]:+d.at});if(n[d.pill]!==S.set[d.pill])put(n,'caster')}
- else if(d.pre){const o=owner();put(d.pre==='dry'?(o?fit(o.base):{...dry(S.model,S.max),psi:S.set.psi}):{...S.set,...RAIN,rear:S.max-40,bar:S.set.bar&&2},'');toast(d.pre==='dry'?(o?'Baseline loaded'+(o===S?'.':' from '+o.name+'.'):'Dry start loaded. Pressure kept.'):'Rain start loaded. Set pressure for your rain tire.',undo)}
+ else if(d.pre){const o=owner();put(d.pre==='dry'?(o?fit(o.base):np({...dry(S.model,S.max),...keep()})):np({...S.set,...RAIN,rear:S.max-40,bar:S.set.bar&&2}),'');toast(d.pre==='dry'?(o?'Baseline loaded'+(o===S?'.':' from '+o.name+'.'):'Dry start loaded. Pressure and pill types kept.'):'Rain start loaded. Set pressure for your rain tire.',undo)}
  else if(d.askc)askSession(d.askc);
  else if(d.wq)openAsk(d.wq);
  else if(d.look)look3(d.look);
@@ -345,7 +360,7 @@ function start(d){d=d||{};if(d.tab){S=G.find(k=>k.id===d.cur)||S;tab=d.tab;sym=d
 hot?.snapshot?.(()=>({cur:S.id,tab,sym,ph,grip,f:Object.fromEntries(F.map(i=>[i,$(i).value]))}));
 // restore a backup made by the offline app; every field is checked before it is used
 const str=(x,n)=>String(x??'').slice(0,n),nm=x=>x!=null&&Number.isFinite(+x)?+x:null,okId=x=>/^[\w-]{1,40}$/.test(x);
-const safeSet=(x,m,max)=>{const o=dry0(m,max);for(const k of[...Object.keys(o),'pt','pb'])if(nm(x?.[k])!==null)o[k]=+x[k];return np(o)};
+const safeSet=(x,m,max)=>{const o=dry0(m,max);for(const k of[...Object.keys(o),'pt','pb','tt','tb','z0','z2'])if(nm(x?.[k])!==null)o[k]=+x[k];return np(o)};
 function safeKart(k){if(!okId(k?.id)||!MODELS[k.model])return null;const max=nm(k.max)||MODELS[k.model].max,o={id:k.id,name:str(k.name,40),model:k.model,engine:str(k.engine,40),type:str(k.type,30),frame:k.frame==='Soft'?'Soft':'Standard',max,set:safeSet(k.set,k.model,max),at:nm(k.at)||0};if(k.base)o.base=safeSet(k.base,k.model,max);if(nm(k.made))o.made=+k.made;return o}
 function safeSes(x){if(!okId(x?.id)||!nm(x.when))return null;const m=MODELS[x.model]?x.model:'ok',o={id:x.id,kart:str(x.kart,40),kname:str(x.kname,40),when:+x.when,at:nm(x.at)||+x.when,track:str(x.track,60)||'Track',lap:nm(x.lap),grip:['low','mid','high','rain'].includes(x.grip)?x.grip:'mid',hot:str(x.hot,12),note:str(x.note,600),ans:str(x.ans,4000),model:m,type:str(x.type,30),frame:str(x.frame,10),engine:str(x.engine,40),set:safeSet(x.set,m,MODELS[m].max)},t=x.tel;
  if(t&&Array.isArray(t.laps)&&t.laps.length&&t.laps.every(v=>nm(v)!==null)&&nm(t.best)){o.tel={src:str(t.src,30),laps:t.laps.map(Number),best:+t.best,bestLap:nm(t.bestLap)||1,clean:(Array.isArray(t.clean)?t.clean:[]).map(Number).filter(n=>t.laps[n-1]!=null)};for(const k of['vmax','rpm','water','egt'])o.tel[k]=nm(t[k]);const c=t.trace;if(c&&nm(c.len)&&['v','t'].every(k=>Array.isArray(c[k])&&c[k].length===201&&c[k].every(v=>nm(v)!==null)))o.tel.trace={len:+c.len,v:c.v.map(Number),t:c.t.map(Number)}}return o}
