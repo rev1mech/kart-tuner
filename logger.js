@@ -107,6 +107,10 @@ function finish(meta, laps, s, notes = []) {
     const forward = tt.every((x, i) => Number.isFinite(x) && (!i || x >= tt[i - 1])), spans = Math.abs(t[best.b - 1] - t[best.a] - best.sec) < best.sec * .03 + .3;
     if (L > 100 && forward && spans && tv.every(Number.isFinite)) out.trace = { len: Math.round(L), v: tv, t: tt };
   }
+  // middle temperature in the first and second half of the clean laps
+  const hot = k => { if (!s[k] || clean.length < 4) return null; const m = L => median(L.flatMap(l => s[k].slice(l.a, l.b)).filter(x => x > 5 && x < 1100)), h = clean.length >> 1, a = m(clean.slice(0, h)), b = m(clean.slice(-h)); return a && b ? [Math.round(a), Math.round(b)] : null; };
+  const he = hot('egt'), hw = hot('water'); if (he || hw) out.heat = { egt: he, water: hw };
+  if (s.al) { const a = median(s.al.slice(best.a, best.b).filter(Number.isFinite)); if (a && a > -430 && a < 4500) out.alt = Math.round(a); } // metres
   if (out.trace) { try { out.drive = driveOf(s, laps, clean, best); } catch { out.drive = null; } }
   if (out.trace) { try { out.clutch = clutchOf(s, laps, clean); } catch { out.clutch = null; } }
   if (!out.trace) { out.vmax = null; out.notes.push('The speed data in this file was missing or did not add up, so only lap times and engine figures were kept.'); }
@@ -171,10 +175,10 @@ function alfanoZip(files) {
   if (!lapf.length) throw new Error('No LAP files in this ZIP. Share the session from the Alfano ADA app as CSV and try again.');
   const S = sn.length ? csv(files[sn[0]]) : [], m = S[0] || [], hz = +m[18] >= 1 && +m[18] <= 100 ? +m[18] : 10, times = new Map();
   for (const r of S.slice(2)) if (+r[0] && +r[1]) times.set(+r[0], +r[1] / 1000);
-  const s = { t: [], v: [], rpm: [], T1: [], T2: [], la: [], lo: [] }, laps = [];
+  const s = { t: [], v: [], rpm: [], T1: [], T2: [], la: [], lo: [], al: [] }, laps = [];
   for (const [n, f] of lapf) {
     const R = csv(files[f]), H = R[0].map(x => x.trim().toLowerCase()), c = k => H.indexOf(k), a = s.t.length;
-    for (const r of R.slice(1)) { if (r.length < 5) continue; s.t.push(s.t.length / hz); s.v.push((+r[c('speed gps')] || +r[c('speed rear')] || 0) / 10); s.rpm.push(+r[c('rpm')]); s.la.push(deg(r[c('lat.')])); s.lo.push(deg(r[c('lon.')])); s.T1.push(+r[c('t1')] / 10); s.T2.push(+r[c('t2')] / 10); }
+    for (const r of R.slice(1)) { if (r.length < 5) continue; s.t.push(s.t.length / hz); s.v.push((+r[c('speed gps')] || +r[c('speed rear')] || 0) / 10); s.rpm.push(+r[c('rpm')]); s.la.push(deg(r[c('lat.')])); s.lo.push(deg(r[c('lon.')])); s.al.push(+r[c('altitude')] / 10); s.T1.push(+r[c('t1')] / 10); s.T2.push(+r[c('t2')] / 10); }
     if (!sn.length || times.has(n)) laps.push({ sec: times.get(n) ?? (s.t.length - a) / hz, a, b: s.t.length });
   }
   if (!sn.length && laps.length > 1) laps.pop();
