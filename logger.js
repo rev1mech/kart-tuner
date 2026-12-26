@@ -22,6 +22,28 @@ const num = s => { s = String(s ?? '').trim(); if (s === '') return NaN; return 
 const dec = s => +String(s ?? '').trim().replace(',', '.');
 
 // laps: [{sec, a, b}] where a..b index the sample arrays; s: {t, v, rpm, water, egt}
+// Centrifugal clutch: with it locked, rpm / speed is constant, so anything above that ratio is slip.
+// hold: rpm the engine sits at while the clutch slips at low speed; lock: rpm above which slip stays under 5%;
+// sec: seconds of slip per clean lap while speeding up; top: slip in the upper-middle speeds; k: locked rpm per km/h
+function clutchOf(s, laps, clean) {
+  const { t, v, rpm } = s; if (!rpm || !v || rpm.length !== v.length) return null;
+  const ds = []; for (let i = 1; i < Math.min(t.length, 400); i++) if (t[i] > t[i - 1]) ds.push(t[i] - t[i - 1]);
+  if (!ds.length) return null;
+  const dt = median(ds), h = Math.max(1, Math.round(.3 / dt)), from = laps[0].a, to = laps.at(-1).b, vm = Math.max(...clean.map(l => { let m = 0; for (let i = l.a; i < l.b; i++) if (v[i] > m && v[i] < 300) m = v[i]; return m; }));
+  if (!(vm > 40)) return null;
+  const fast = []; for (const l of clean) for (let i = l.a; i < l.b; i++) if (v[i] > vm * .85 && rpm[i] > 1500 && rpm[i] < 25000) fast.push(rpm[i] / v[i]);
+  if (fast.length * dt < 5) return null;
+  const k = median(fast), off = median(fast.map(x => Math.abs(x / k - 1))); if (off > .03) return null; // gears, or speed and rpm do not line up
+  const slip = i => rpm[i] / (k * v[i]) - 1, up = i => i >= h && i + h < v.length && v[i + h] > v[i - h] + .6, low = [], bins = {}, mid = [];
+  for (let i = from; i < to; i++) { if (!(v[i] > 12 && rpm[i] > 1500 && rpm[i] < 25000)) continue; const x = slip(i);
+    if (v[i] < Math.min(43, vm * .5) && x > .2) low.push(rpm[i]);
+    if (up(i)) { (bins[Math.floor(rpm[i] / 200) * 200] ||= []).push(x); if (v[i] > vm * .6 && v[i] < vm * .82) mid.push(x); } }
+  const q = Object.keys(bins).map(Number).filter(x => bins[x].length * dt >= 1).sort((a, b) => b - a); let lock = null; for (const x of q) { if (median(bins[x]) >= .05) break; lock = x; }
+  const sec = c => c.length ? c.reduce((z, l) => { let n = 0; for (let i = l.a; i < l.b; i++) if (v[i] > 16 && rpm[i] > 1500 && up(i) && slip(i) > .08) n++; return z + n * dt; }, 0) / c.length : null, half = Math.ceil(clean.length / 2), r2 = x => x === null ? null : +x.toFixed(2);
+  const hist = Array(20).fill(0); let n = 0; for (const l of clean) for (let i = l.a; i < l.b; i++) if (up(i) && Math.abs(slip(i)) < .06) { const j = Math.floor((rpm[i] - 2600) / 200); if (j >= 0 && j < 20) { hist[j]++; n++; } }
+  return { k: +k.toFixed(3), hold: low.length * dt >= 2 ? Math.round(median(low) / 10) * 10 : null, lock, sec: r2(sec(clean)), a: clean.length >= 6 ? r2(sec(clean.slice(0, half))) : null, b: clean.length >= 6 ? r2(sec(clean.slice(half))) : null, top: mid.length * dt >= 3 ? +median(mid).toFixed(3) : null, hist: n * dt >= 10 ? hist.map(x => Math.round(x / n * 1000)) : null };
+}
+
 function finish(meta, laps, s, notes = []) {
   laps = laps.filter(l => l.sec > 5 && l.sec < 1200);
   if (!laps.length) throw new Error('No complete laps in this file. The logger needs a beacon or a GPS start line set.');
@@ -38,6 +60,7 @@ function finish(meta, laps, s, notes = []) {
     const forward = tt.every((x, i) => Number.isFinite(x) && (!i || x >= tt[i - 1])), spans = Math.abs(t[best.b - 1] - t[best.a] - best.sec) < best.sec * .03 + .3;
     if (L > 100 && forward && spans && tv.every(Number.isFinite)) out.trace = { len: Math.round(L), v: tv, t: tt };
   }
+  if (out.trace) { try { out.clutch = clutchOf(s, laps, clean); } catch { out.clutch = null; } }
   if (!out.trace) { out.vmax = null; out.notes.push('The speed data in this file was missing or did not add up, so only lap times and engine figures were kept.'); }
   return out;
 }
