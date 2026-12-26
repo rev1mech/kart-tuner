@@ -21,7 +21,54 @@ const clock = s => { const m = /^\s*(?:(?:(\d+):)?(\d+):)?(\d+(?:[.,]\d+)?)\s*$/
 const num = s => { s = String(s ?? '').trim(); if (s === '') return NaN; return /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s) ? +s.replace(/,/g, '') : +s.replace(',', '.'); };
 const dec = s => +String(s ?? '').trim().replace(',', '.');
 
+// Alfano stores positions as millionths of a degree, or as plain degrees in some exports
+const deg = x => { const n = dec(x); return Math.abs(n) > 180 ? n / 1e6 : n; };
 // laps: [{sec, a, b}] where a..b index the sample arrays; s: {t, v, rpm, water, egt}
+// Track map and corner stats. The map is the best lap in metres from the start line; no coordinates are kept.
+// Every clean lap is timed through the same gates across the track, so laps on different lines still compare.
+// Pairs are [fastest pass through that corner, middle value of the clean laps].
+function driveOf(s, laps, clean, best) {
+  const { t, v, la, lo } = s; if (!la || !lo || !v || clean.length < 3) return null;
+  const good = i => Math.abs(la[i]) > .01 && Math.abs(la[i]) <= 90 && Math.abs(lo[i]) > .01 && Math.abs(lo[i]) <= 180;
+  let o = best.a; while (o < best.b && !good(o)) o++; if (o >= best.b) return null;
+  const kx = 111320 * Math.cos(la[o] * Math.PI / 180), ky = 110574;
+  const run = l => { const X = [], Y = [], T = [], V = [], D = []; for (let i = l.a; i < l.b; i++) { if (!good(i) || !Number.isFinite(v[i])) continue; const x = (lo[i] - lo[o]) * kx, y = (la[i] - la[o]) * ky, n = X.length; if (n) { const q = Math.hypot(x - X[n - 1], y - Y[n - 1]); if (q < .05) continue; if (q > 60) return null; D.push(D[n - 1] + q); } else D.push(0); X.push(x); Y.push(y); T.push(t[i]); V.push(v[i]); } return X.length > 100 ? { X, Y, T, V, D, L: D.at(-1) } : null; };
+  const B = run(best); if (!B || B.L < 200 || B.L > 30000) return null;
+  const gx = [], gy = [], bv = []; for (let k = 0, i = 0; k <= N; k++) { const d = B.L * k / N; while (i < B.D.length - 2 && B.D[i + 1] < d) i++; const f = Math.min(1, (d - B.D[i]) / (B.D[i + 1] - B.D[i])); gx.push(B.X[i] + (B.X[i + 1] - B.X[i]) * f); gy.push(B.Y[i] + (B.Y[i + 1] - B.Y[i]) * f); bv.push(B.V[i] + (B.V[i + 1] - B.V[i]) * f); }
+  const rows = [];
+  for (const l of clean) {
+    const R = run(l); if (!R || Math.abs(R.L / B.L - 1) > .05) continue;
+    const T = Array(N + 1).fill(null), V = Array(N + 1).fill(null), t0 = t[l.a], fit = l.sec / ((t[l.b - 1] - t0) * (l.b - l.a) / (l.b - l.a - 1) || 1);
+    for (let k = 1, from = 0; k < N; k++) {
+      const ux = gx[k + 1] - gx[k - 1], uy = gy[k + 1] - gy[k - 1], u = Math.hypot(ux, uy) || 1, w = k / N; let hit = null;
+      while (from < R.D.length - 2 && R.D[from] / R.L < w - .05) from++;
+      for (let i = from; i < R.D.length - 1 && R.D[i] / R.L < w + .05; i++) {
+        const p = ((R.X[i] - gx[k]) * ux + (R.Y[i] - gy[k]) * uy) / u, q = ((R.X[i + 1] - gx[k]) * ux + (R.Y[i + 1] - gy[k]) * uy) / u; if (!(p <= 0 && q > 0)) continue;
+        const f = p / (p - q), x = R.X[i] + (R.X[i + 1] - R.X[i]) * f, y = R.Y[i] + (R.Y[i + 1] - R.Y[i]) * f, side = Math.hypot(x - gx[k], y - gy[k]);
+        if (side < 15 && (!hit || side < hit.side)) hit = { side, t: R.T[i] + (R.T[i + 1] - R.T[i]) * f - t0, v: R.V[i] + (R.V[i + 1] - R.V[i]) * f };
+      }
+      if (hit) { T[k] = hit.t * fit; V[k] = hit.v; }
+    }
+    T[0] = 0; V[0] = R.V[0]; T[N] = l.sec; V[N] = R.V.at(-1);
+    let miss = 0, ok = true; for (let k = 1; k < N; k++) if (T[k] === null) { miss++; let e = k; while (T[e] === null) e++; T[k] = T[k - 1] + (T[e] - T[k - 1]) / (e - k + 1); V[k] = V[k - 1] + (V[e] - V[k - 1]) / (e - k + 1); }
+    for (let k = 1; k <= N; k++) if (T[k] < T[k - 1]) ok = false;
+    if (ok && miss < N * .1) rows.push({ n: laps.indexOf(l) + 1, T, V });
+  }
+  if (rows.length < 3) return null;
+  const mv = bv.map((_, k) => +median(rows.map(q => q.V[k])).toFixed(1)), at = corners(mv); if ( !at.length || at.length > 40) return null;
+  const cut = [0]; for (let c = 1; c < at.length; c++) { let m = at[c - 1]; for (let k = at[c - 1]; k <= at[c]; k++) if (mv[k] > mv[m]) m = k; cut.push(m); } cut.push(N);
+  const step = B.L / N, r1 = x => +x.toFixed(1), cs = at.map((a, c) => {
+    const g0 = cut[c], g1 = cut[c + 1], z = rows.map(({ n, T, V }) => {
+      let m = g0; for (let k = g0; k <= g1; k++) if (V[k] < V[m]) m = k; let p = g0; for (let k = g0; k <= m; k++) if (V[k] > V[p]) p = k;
+      const cross = (from, to, lim, d) => { for (let k = from; d > 0 ? k < to : k > to; k++) if (d > 0 ? (V[k + 1] - lim) * (V[k] - lim) <= 0 && V[k + 1] !== V[k] : false) return (k + (lim - V[k]) / (V[k + 1] - V[k])) * step; return null; };
+      return { n, st: T[g1] - T[g0], mn: V[m], br: cross(p, m, V[p] - 3, 1), gs: cross(m, g1, V[m] + 3, 1), en: V[g0], ex: V[g1] };
+    }), F = z.reduce((p, q) => q.st < p.st ? q : p), pair = k => { const w = z.map(q => q[k]).filter(q => q !== null); return F[k] === null || w.length < 3 ? null : [r1(F[k]), r1(median(w))]; };
+    let turn = 0; for (let k = Math.max(g0 + 1, a - 8); k < Math.min(g1, a + 8); k++) { const h0 = Math.atan2(gy[k] - gy[k - 1], gx[k] - gx[k - 1]), h1 = Math.atan2(gy[k + 1] - gy[k], gx[k + 1] - gx[k]); turn += ((h1 - h0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; }
+    return { i: a, d: turn >= 0 ? 'L' : 'R', st: +F.st.toFixed(2), lost: +Math.max(0, median(z.map(q => q.st)) - F.st).toFixed(2), lap: F.n, mn: pair('mn'), br: pair('br'), gs: pair('gs'), en: pair('en') };
+  });
+  return { len: Math.round(B.L), x: gx.map(r1), y: gy.map(r1), v: bv.map(r1), n: rows.length, cs };
+}
+
 // Centrifugal clutch: with it locked, rpm / speed is constant, so anything above that ratio is slip.
 // hold: rpm the engine sits at while the clutch slips at low speed; lock: rpm above which slip stays under 5%;
 // sec: seconds of slip per clean lap while speeding up; top: slip in the upper-middle speeds; k: locked rpm per km/h
@@ -60,6 +107,7 @@ function finish(meta, laps, s, notes = []) {
     const forward = tt.every((x, i) => Number.isFinite(x) && (!i || x >= tt[i - 1])), spans = Math.abs(t[best.b - 1] - t[best.a] - best.sec) < best.sec * .03 + .3;
     if (L > 100 && forward && spans && tv.every(Number.isFinite)) out.trace = { len: Math.round(L), v: tv, t: tt };
   }
+  if (out.trace) { try { out.drive = driveOf(s, laps, clean, best); } catch { out.drive = null; } }
   if (out.trace) { try { out.clutch = clutchOf(s, laps, clean); } catch { out.clutch = null; } }
   if (!out.trace) { out.vmax = null; out.notes.push('The speed data in this file was missing or did not add up, so only lap times and engine figures were kept.'); }
   return out;
@@ -73,9 +121,9 @@ function aimCsv(rows) {
   if (i >= rows.length) throw new Error('This Race Studio CSV has no data table. Export it again with all channels.');
   const names = rows[i].map(x => x.trim().replace(/_/g, ' ')), units = (rows[i + 1] || []).map(x => x.trim()), col = r => names.findIndex(n => r.test(n));
   let vi = col(/^gps speed$/i); if (vi < 0) vi = col(/speed/i);
-  const ix = { v: vi, rpm: col(/rpm/i), water: col(/water|h2o|coolant|^cht|head temp/i), egt: col(/exhaust|egt/i) }, s = { t: [] };
+  const ix = { v: vi, rpm: col(/rpm/i), water: col(/water|h2o|coolant|^cht|head temp/i), egt: col(/exhaust|egt/i), la: col(/^(gps )?latitude$/i), lo: col(/^(gps )?longitude$/i) }, s = { t: [] };
   for (const k in ix) if (ix[k] >= 0) s[k] = [];
-  for (const r of rows.slice(i + 2)) { const t = parseFloat(r[0]); if (!Number.isFinite(t)) continue; s.t.push(t); for (const k in ix) if (ix[k] >= 0) { const x = parseFloat(r[ix[k]]), u = units[ix[k]] || ''; s[k].push(k === 'v' ? x * kmh(u) : k === 'rpm' ? x : toC(x, u.replace(/[^a-z]/gi, ''))); } }
+  for (const r of rows.slice(i + 2)) { const t = parseFloat(r[0]); if (!Number.isFinite(t)) continue; s.t.push(t); for (const k in ix) if (ix[k] >= 0) { const x = parseFloat(r[ix[k]]), u = units[ix[k]] || ''; s[k].push(k === 'v' ? x * kmh(u) : k === 'rpm' || k === 'la' || k === 'lo' ? x : toC(x, u.replace(/[^a-z]/gi, ''))); } }
   const marks = (h['beacon markers'] || []).map(parseFloat).filter(Number.isFinite), end = parseFloat(h.duration?.[0]) || s.t.at(-1), cuts = [0, ...marks];
   if (!marks.length || marks.at(-1) < end - .05) cuts.push(end);
   let laps = cuts.slice(1).map((e, n) => ({ sec: e - cuts[n], a: find(s.t, cuts[n]), b: Math.min(s.t.length, find(s.t, e)) }));
@@ -91,7 +139,7 @@ async function aimXrk(bytes) {
   if (base) {
     s.t = Array.from(base.timecodes, x => x / 1000);
     const put = (k, c, f) => { if (!c) return; let j = 0; const T = c.timecodes; s[k] = s.t.map(t => { while (j < T.length - 1 && T[j + 1] <= t * 1000) j++; return f(c.values[j]); }); };
-    put('v', sp, x => x * kmh(sp.units)); put('rpm', ch(/rpm/i), x => x);
+    put('v', sp, x => x * kmh(sp.units)); put('rpm', ch(/rpm/i), x => x); put('la', ch(/^gps latitude$/i), x => x); put('lo', ch(/^gps longitude$/i), x => x);
     const w = ch(/water|h2o|coolant|^cht|head temp/i), e = ch(/exhaust|egt/i); put('water', w, x => toC(x, (w.units || '').replace(/[^a-z]/gi, ''))); put('egt', e, x => toC(x, (e.units || '').replace(/[^a-z]/gi, '')));
   }
   let laps = log.laps.map(l => ({ sec: (l.endTime - l.startTime) / 1000, a: find(s.t, l.startTime / 1000), b: find(s.t, l.endTime / 1000) }));
@@ -102,12 +150,12 @@ async function aimXrk(bytes) {
 
 // "Classic Excel" CSV shared from the Alfano ADA app: one table, lap number and time on each lap's first row
 function alfanoCsv(rows) {
-  const H = rows[0].map(x => x.trim().toLowerCase()), c = n => H.indexOf(n), s = { t: [], v: [], rpm: [], T1: [], T2: [] }, laps = [];
-  const I = { lap: c('lap'), sec: c('time lap'), t: c('absolute time'), v: c('speed gps'), v2: c('speed rear'), rpm: c('rpm'), T1: c('t1'), T2: c('t2') };
+  const H = rows[0].map(x => x.trim().toLowerCase()), c = n => H.indexOf(n), s = { t: [], v: [], rpm: [], T1: [], T2: [], la: [], lo: [] }, laps = [];
+  const cl = n => H.findIndex(h => h.startsWith(n)), I = { lap: c('lap'), sec: c('time lap'), t: c('absolute time'), v: c('speed gps'), v2: c('speed rear'), rpm: c('rpm'), T1: c('t1'), T2: c('t2') };
   for (const r of rows.slice(1)) {
     if (r.length < 5) continue; const n = s.t.length;
     if ((r[I.lap] || '').trim()) { if (laps.length) laps.at(-1).b = n; const x = r[I.sec]; laps.push({ sec: /:/.test(x) ? clock(x) : dec(x), a: n, b: n }); }
-    s.t.push(I.t >= 0 ? dec(r[I.t]) : n / 100); s.v.push(dec(r[I.v]) || dec(r[I.v2]) || 0); s.rpm.push(num(r[I.rpm])); s.T1.push(num(r[I.T1])); s.T2.push(num(r[I.T2]));
+    s.t.push(I.t >= 0 ? dec(r[I.t]) : n / 100); s.v.push(dec(r[I.v]) || dec(r[I.v2]) || 0); s.rpm.push(num(r[I.rpm])); s.la.push(deg(r[cl('lat')])); s.lo.push(deg(r[cl('lon')])); s.T1.push(num(r[I.T1])); s.T2.push(num(r[I.T2]));
   }
   if (laps.length) laps.at(-1).b = s.t.length;
   temps(s); return finish({ src: 'Alfano', track: '', driver: '', when: null }, laps, s);
@@ -123,10 +171,10 @@ function alfanoZip(files) {
   if (!lapf.length) throw new Error('No LAP files in this ZIP. Share the session from the Alfano ADA app as CSV and try again.');
   const S = sn.length ? csv(files[sn[0]]) : [], m = S[0] || [], hz = +m[18] >= 1 && +m[18] <= 100 ? +m[18] : 10, times = new Map();
   for (const r of S.slice(2)) if (+r[0] && +r[1]) times.set(+r[0], +r[1] / 1000);
-  const s = { t: [], v: [], rpm: [], T1: [], T2: [] }, laps = [];
+  const s = { t: [], v: [], rpm: [], T1: [], T2: [], la: [], lo: [] }, laps = [];
   for (const [n, f] of lapf) {
     const R = csv(files[f]), H = R[0].map(x => x.trim().toLowerCase()), c = k => H.indexOf(k), a = s.t.length;
-    for (const r of R.slice(1)) { if (r.length < 5) continue; s.t.push(s.t.length / hz); s.v.push((+r[c('speed gps')] || +r[c('speed rear')] || 0) / 10); s.rpm.push(+r[c('rpm')]); s.T1.push(+r[c('t1')] / 10); s.T2.push(+r[c('t2')] / 10); }
+    for (const r of R.slice(1)) { if (r.length < 5) continue; s.t.push(s.t.length / hz); s.v.push((+r[c('speed gps')] || +r[c('speed rear')] || 0) / 10); s.rpm.push(+r[c('rpm')]); s.la.push(deg(r[c('lat.')])); s.lo.push(deg(r[c('lon.')])); s.T1.push(+r[c('t1')] / 10); s.T2.push(+r[c('t2')] / 10); }
     if (!sn.length || times.has(n)) laps.push({ sec: times.get(n) ?? (s.t.length - a) / hz, a, b: s.t.length });
   }
   if (!sn.length && laps.length > 1) laps.pop();
